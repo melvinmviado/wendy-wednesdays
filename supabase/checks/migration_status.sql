@@ -28,6 +28,10 @@ from (values
   ('20261207000000_court_assignment_generation', to_regprocedure('public.court_assignment_apply(date, text, boolean, jsonb, jsonb, jsonb)') is not null),
   ('20261208000000_court_assignment_editing', to_regprocedure('public.court_assignment_swap(date, uuid, uuid)') is not null),
   ('20261209000000_court_assignment_rsvp_changes', to_regprocedure('public.court_assignment_rsvp_changes(date)') is not null),
-  ('20261210000000_court_numbers_list',     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'event_court_settings' and column_name = 'court_numbers'))
+  ('20261210000000_court_numbers_list',     exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'event_court_settings' and column_name = 'court_numbers')),
+  ('20261211000000_rsvp_cutoff_24h',        exists (select 1 from pg_proc where proname = 'rsvp_cutoff_at' and pronamespace = 'public'::regnamespace and prosrc like '%24 hours%')),
+  ('20261212000000_leaderboard_realtime',   exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'weekly_scores')),
+  ('20261213000000_fixed_pair_nights',      to_regclass('public.event_nights') is not null and to_regprocedure('public.register_pair_team(date, uuid)') is not null),
+  ('20261214000000_pair_nights_admin',      to_regprocedure('public.admin_register_pair_team(date, uuid, uuid)') is not null and to_regprocedure('public.admin_withdraw_pair_team(uuid)') is not null)
 ) as m(migration, applied)
 order by migration;

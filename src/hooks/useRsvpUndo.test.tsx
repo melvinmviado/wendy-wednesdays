@@ -20,7 +20,7 @@ const setup = async (wrap: (api: RsvpApi) => RsvpApi = (a) => a) => {
 
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.setSystemTime(new Date('2026-11-25T15:00:00Z'))
+  vi.setSystemTime(new Date('2026-11-24T15:00:00Z'))
   localStorage.clear()
   resetDeviceMemory()
   Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })

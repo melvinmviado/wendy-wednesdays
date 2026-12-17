@@ -7,6 +7,8 @@ import { PlayerStatsModal, type SelectedPlayer } from '@/components/PlayerStatsM
 import { LeaderboardToolbar } from '@/components/leaderboard/LeaderboardToolbar'
 import { SeasonHeader } from '@/components/leaderboard/SeasonHeader'
 import { StandingsStatus } from '@/components/leaderboard/StandingsStatus'
+import { HolidayBreakBanner } from '@/components/leaderboard/HolidayBreakBanner'
+import type { HolidayBreak } from '@/utils/pairNights'
 
 interface LeaderboardViewProps {
   players: PlayerScore[]
@@ -24,6 +26,10 @@ interface LeaderboardViewProps {
   onRecordWeek: () => void
   onOpenWeek: (week: number) => void
   onSignIn: () => void
+  /** Set while a holiday break (nights with no season points) is coming up or under way. */
+  holidayBreak?: HolidayBreak | null
+  /** Opens the Fixed Pairing tab from the banner. */
+  onOpenPairs?: () => void
 }
 
 /** The leaderboard tab: season header, search and actions, the standings and the player stats dialog. */
@@ -34,6 +40,8 @@ export function LeaderboardView(p: LeaderboardViewProps) {
   return (
     <div className="flex flex-col gap-8">
       <SeasonHeader players={p.players} />
+
+      {p.holidayBreak && <HolidayBreakBanner holidayBreak={p.holidayBreak} onOpenPairs={p.onOpenPairs} />}
 
       <p className="text-ink-soft max-w-prose">
         Official season leaderboard ranked by total points. Database-computed from weekly attendance & scores.

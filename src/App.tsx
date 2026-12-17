@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ClipboardList, Trophy } from 'lucide-react'
 import { initialPlayers } from './data/leaderboardData'
 import { usePlayers } from './hooks/usePlayers'
 import { ADMIN_ROUTES } from './pages/admin/adminRoutes'
@@ -15,13 +14,9 @@ import { useIsAdmin } from './hooks/useIsAdmin'
 import { useToasts } from './hooks/useToasts'
 import { Toasts } from './components/admin/Toasts'
 import { RsvpDock } from './components/rsvp/RsvpDock'
-
-type View = 'leaderboard' | 'weekly-results'
-
-const TABS = [
-  ['leaderboard', Trophy, 'Leaderboard'],
-  ['weekly-results', ClipboardList, 'Results'],
-] as const
+import { FixedPairingView } from './components/pairs/FixedPairingView'
+import { useHomeTabs, type HomeView } from './hooks/useHomeTabs'
+import { usePairNights } from './hooks/usePairNights'
 
 export default function App() {
   const { signOut, isConfigured, isSignedIn, returnError, user } = useAuth()
@@ -31,7 +26,12 @@ export default function App() {
   const navigate = useNavigate()
 
   const [resultsWeek, setResultsWeek] = useState<number | null>(null)
-  const [currentView, setCurrentView] = useState<View>('leaderboard')
+  const pairNights = usePairNights()
+  const { tabs, view: currentView, setView: setCurrentView } = useHomeTabs(pairNights.visibleNights.length > 0)
+  const pairNightDates = useMemo(
+    () => (pairNights.loading ? null : pairNights.nights.filter((n) => n.format === 'fixed_pairs').map((n) => n.sessionDate)),
+    [pairNights.loading, pairNights.nights],
+  )
   const { players, setPlayers, loadingDb, loaded, dbError, refresh } = usePlayers(isConfigured)
   const movement = useRankMovement(players)
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false)
@@ -51,7 +51,7 @@ export default function App() {
   }
 
   // A manual tab switch opens the default week, not a stale jump target
-  const selectView = (view: View) => {
+  const selectView = (view: HomeView) => {
     setResultsWeek(null)
     setCurrentView(view)
   }
@@ -74,17 +74,18 @@ export default function App() {
 
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-8 sm:py-12 flex flex-col gap-8">
         <div role="tablist" className="flex p-1 rounded-xl bg-surface border border-line max-w-md w-full">
-          {TABS.map(([view, Icon, label]) => (
+          {tabs.map(([view, Icon, label]) => (
             <button
               key={view}
               role="tab"
               aria-selected={currentView === view}
               onClick={() => selectView(view)}
-              className={`flex-1 min-h-10 px-3 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+              className={`flex-1 min-h-10 px-2 sm:px-3 whitespace-nowrap rounded-lg text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                 currentView === view ? 'bg-brand text-brand-ink' : 'text-ink-soft hover:text-ink'
               }`}
             >
-              <Icon className="w-4 h-4" aria-hidden="true" />
+              {/* Three tabs don't fit a phone with icons */}
+              <Icon className={`w-4 h-4 shrink-0 ${tabs.length > 2 ? 'hidden sm:block' : ''}`} aria-hidden="true" />
               <span>{label}</span>
             </button>
           ))}
@@ -92,6 +93,15 @@ export default function App() {
 
         {currentView === 'weekly-results' ? (
           <WeeklyResultsScreen isAdmin={isAdmin} initialWeek={resultsWeek} />
+        ) : currentView === 'fixed-pairs' ? (
+          <FixedPairingView
+            nights={pairNights.visibleNights}
+            now={pairNights.now}
+            players={players}
+            onSignIn={() => setIsAuthModalOpen(true)}
+            onOpenLeaderboard={() => selectView('leaderboard')}
+            toast={toasts}
+          />
         ) : (
           <LeaderboardView
             players={players}
@@ -110,6 +120,8 @@ export default function App() {
               setCurrentView('weekly-results')
             }}
             onSignIn={() => setIsAuthModalOpen(true)}
+            holidayBreak={pairNights.holidayBreak}
+            onOpenPairs={pairNights.visibleNights.length > 0 ? () => selectView('fixed-pairs') : undefined}
           />
         )}
 
@@ -124,7 +136,12 @@ export default function App() {
       </main>
 
       <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
-      <RsvpDock players={players} toast={toasts} />
+      <RsvpDock
+        players={players}
+        toast={toasts}
+        pairNightDates={pairNightDates}
+        onOpenPairs={pairNights.visibleNights.length > 0 && currentView !== 'fixed-pairs' ? () => selectView('fixed-pairs') : undefined}
+      />
 
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
       {isProfileOpen && <ProfileDialog onClose={() => setIsProfileOpen(false)} onSignOut={signOutHome} />}

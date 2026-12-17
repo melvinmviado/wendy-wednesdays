@@ -14,6 +14,17 @@
 
 begin;
 
+-- The next Wednesday may be a Fixed Pairing Night (20261213000000_fixed_pair_nights.sql), which
+-- refuses individual RSVPs (RV013). These tests need regular nights: clear the per-night
+-- overrides for the length of the test (rolled back with everything else).
+do $$
+begin
+  if to_regclass('public.event_nights') is not null then
+    delete from public.pair_teams;
+    delete from public.event_nights;
+  end if;
+end $$;
+
 create temp table t_s as select 'ar-' || substr(gen_random_uuid()::text, 1, 8) as suffix;
 create temp table t_u (name text primary key, id uuid not null default gen_random_uuid());
 create temp table t_p (name text primary key, id uuid not null default gen_random_uuid());
@@ -28,6 +39,13 @@ create temp table t_d as
          today + coalesce(nullif((3 - dow + 7) % 7, 0), 7) + 14 as far
   from x;
 grant select on t_s, t_u, t_p, t_b, t_d to anon, authenticated;
+-- d is the next run. From its cutoff (Tuesday 8:00 PM Toronto) to midnight it is closed, and the run
+-- after it is more than 7 days away (RV007), so there is no open date to test with.
+do $$ begin
+  if now() >= public.rsvp_cutoff_at((select d from t_d)) then
+    raise exception 'SKIP: RSVPs for % are already closed; run this test after midnight Toronto time', (select d from t_d);
+  end if;
+end $$;
 
 insert into t_u (name) values ('alice'), ('adm');
 insert into t_p (name) values ('pa'), ('pb'), ('pd');

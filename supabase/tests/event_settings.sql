@@ -13,12 +13,12 @@ select id, 'authenticated', 'authenticated', name || '-es@example.test' from t_u
 -- profiles are created by the signup trigger; promote the admin the way you would in the SQL editor
 update public.profiles set role = 'admin' where id = (select id from t_u where name = 'adm');
 
--- Start from a known row: next Wednesday 6 PM cutoff, 8-10 PM, capacity 24 (what the seed makes).
+-- Start from a known row: the next run, 8-10 PM, cutoff 24 hours before (Tuesday 8 PM), capacity 24.
 create temp table t_d as select public.rsvp_session_date() as d;
 grant select on t_d to anon, authenticated;
 delete from public.event_settings;
 insert into public.event_settings (id, rsvp_cutoff_at, event_start_at, event_end_at)
-select 1, (d + time '18:00') at time zone 'America/Toronto',
+select 1, ((d - 1) + time '20:00') at time zone 'America/Toronto',
           (d + time '20:00') at time zone 'America/Toronto',
           (d + time '22:00') at time zone 'America/Toronto' from t_d;
 
@@ -56,14 +56,14 @@ end $$;
 do $$
 declare d date := (select d from t_d);
 begin
-  if public.rsvp_cutoff_at(d) <> (d + time '18:00') at time zone 'America/Toronto' then
-    raise exception 'FAIL cutoff default'; end if;
+  if public.rsvp_cutoff_at(d) <> ((d - 1) + time '20:00') at time zone 'America/Toronto' then
+    raise exception 'FAIL cutoff from the row'; end if;
   update public.event_settings set rsvp_cutoff_at = rsvp_cutoff_at - interval '2 hours', capacity = 10;
-  if public.rsvp_cutoff_at(d) <> (d + time '16:00') at time zone 'America/Toronto' then
+  if public.rsvp_cutoff_at(d) <> ((d - 1) + time '18:00') at time zone 'America/Toronto' then
     raise exception 'FAIL cutoff follows setting'; end if;
   if public.rsvp_capacity() <> 10 then raise exception 'FAIL capacity follows setting'; end if;
-  -- an unrelated Wednesday keeps the built-in rule
-  if public.rsvp_cutoff_at(d + 7) <> ((d + 7) + time '18:00') at time zone 'America/Toronto' then
+  -- an unrelated Wednesday keeps the built-in rule: Tuesday 8 PM, 24 hours before the start
+  if public.rsvp_cutoff_at(d + 7) <> ((d + 6) + time '20:00') at time zone 'America/Toronto' then
     raise exception 'FAIL other weeks keep default'; end if;
   -- once the event is over the setting stops applying
   if public.rsvp_session_date(public.rsvp_live_end(d)) <> d + 7 then raise exception 'FAIL rollover after event'; end if;

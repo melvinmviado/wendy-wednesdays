@@ -11,8 +11,8 @@ const contactNames = CONTACTS.join(' or ')
 
 // ---- Details still to confirm (null = hidden from the page) ----
 
-/** TODO: confirm the RSVP cutoff time on Tuesday, e.g. '6:00pm'. */
-export const RSVP_CUTOFF_TIME: string | null = null
+/** 24 hours before the Wednesday 8:00pm start (rsvp_cutoff_at() / utils/rsvpSchedule.ts). */
+export const RSVP_CUTOFF_TIME: string | null = '8:00pm'
 /** TODO: confirm the court a first-time guest starts on, e.g. 'Court 3'. */
 export const NEW_GUEST_START_COURT: string | null = null
 /** TODO: add the street address of Pickleplex Oshawa. */
@@ -24,7 +24,7 @@ export const VENUE_NAME = 'Pickleplex Oshawa, Ontario'
 export const VENUE_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Pickleplex+Oshawa+Ontario'
 export const PLAY_TIME = 'Wednesdays, 6:00pm to 10:00pm'
 
-export type RulesIconKey = 'courts' | 'points' | 'rsvp' | 'guests' | 'gym' | 'games'
+export type RulesIconKey = 'courts' | 'points' | 'rsvp' | 'guests' | 'pairs' | 'gym' | 'games'
 
 export interface TimelineStep {
   when: string
@@ -123,6 +123,28 @@ export const RULES_SECTIONS: RulesSectionContent[] = [
             : null,
           'New guests join the roster when RSVPs close, so they appear on the public leaderboard with 0 points before their first night. Their points count from that night on.',
         ].filter((item): item is string => item !== null),
+      },
+    ],
+  },
+  {
+    id: 'fixed-pairing',
+    title: 'Fixed Pairing Nights & Holiday Breaks',
+    shortTitle: 'Fixed Pairing Nights',
+    icon: 'pairs',
+    blocks: [
+      {
+        kind: 'text',
+        text: 'Some Wednesdays, like the holiday break, are Fixed Pairing Nights: you sign up with a partner and play the whole night together as a team of two.',
+      },
+      {
+        kind: 'bullets',
+        items: [
+          'Register your team on the Fixed Pairing tab of the home page. It appears while a Fixed Pairing Night is coming up.',
+          'Registering confirms both spots. Either partner can change the pairing or withdraw the team until registration closes (Tuesday 8:00pm, 24 hours before the start, unless the tab says otherwise).',
+          'There are no individual RSVPs and no waitlist on these nights. Once every team spot is taken, registration is full.',
+          'Fixed Pairing Nights award no season points. The standings stay as they are and pick up again when regular play resumes.',
+          `Need a change after registration closes? Contact ${contactNames}.`,
+        ],
       },
     ],
   },

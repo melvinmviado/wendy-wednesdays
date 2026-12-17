@@ -1,12 +1,20 @@
+import { useMemo } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { CourtAssignmentsSettings } from '../../components/admin/CourtAssignmentsSettings'
 import { EventSettingsPanel } from '../../components/admin/EventSettingsPanel'
+import { PairNightsPanel } from '../../components/admin/PairNightsPanel'
 import { useEventSettings } from '../../hooks/useEventSettings'
+import { usePairNightsAdmin } from '../../hooks/usePairNightsAdmin'
 import { useAdminContext } from './adminContext'
 
 export function AdminSetupPage() {
   const { toasts } = useAdminContext()
   const { settings, loading, error, update, refetch } = useEventSettings()
+  const pairNights = usePairNightsAdmin()
+  const pairNightDates = useMemo(
+    () => pairNights.nights.filter((n) => n.format === 'fixed_pairs').map((n) => n.sessionDate),
+    [pairNights.nights],
+  )
 
   if (loading) {
     return (
@@ -30,7 +38,8 @@ export function AdminSetupPage() {
         </div>
       )}
       <EventSettingsPanel settings={settings} update={update} toast={toasts.push} />
-      <CourtAssignmentsSettings eventSettings={settings} toast={toasts.push} />
+      <PairNightsPanel admin={pairNights} toast={toasts.push} />
+      <CourtAssignmentsSettings eventSettings={settings} toast={toasts.push} pairNightDates={pairNightDates} />
     </>
   )
 }

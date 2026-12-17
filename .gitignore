@@ -34,3 +34,6 @@ dist-ssr
 
 # Claude worktrees
 .claude/worktrees/
+
+# Supabase CLI cache
+supabase/.temp/

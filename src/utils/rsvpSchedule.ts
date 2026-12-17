@@ -7,7 +7,8 @@ import type { EventSettings } from '../lib/eventSettings'
 export const SESSION_TIME_ZONE = 'America/Toronto'
 export const CAPACITY = 24
 export const SESSION_WEEKDAY = 3 // Wednesday, with Sunday = 0
-export const CUTOFF_TIME = { hour: 18, minute: 0 } as const // RSVPs lock
+/** RSVPs lock this many hours before the live start: Tuesday 8:00 PM for a Wednesday 8:00 PM run. */
+export const CUTOFF_HOURS_BEFORE_START = 24
 export const LIVE_START_TIME = { hour: 20, minute: 0 } as const
 export const LIVE_END_TIME = { hour: 22, minute: 0 } as const // after this the next session takes over
 
@@ -143,7 +144,11 @@ export function getScheduleTimestamps(sessionDate: string, settings?: EventSetti
   }
   const { year, month, day } = parseIso(sessionDate)
   const at = (t: { hour: number; minute: number }) => zonedToUtc(year, month, day, t.hour, t.minute)
-  return { openAt: null, cutoffAt: at(CUTOFF_TIME), liveStart: at(LIVE_START_TIME), liveEnd: at(LIVE_END_TIME) }
+  const liveStart = at(LIVE_START_TIME)
+  // Exactly 24 hours, like rsvp_cutoff_at() in the database. Clocks never change between Tuesday
+  // and Wednesday evening, so this is always Tuesday 8:00 PM on the wall clock too.
+  const cutoffAt = new Date(liveStart.getTime() - CUTOFF_HOURS_BEFORE_START * 3_600_000)
+  return { openAt: null, cutoffAt, liveStart, liveEnd: at(LIVE_END_TIME) }
 }
 
 /** The zone a session's times are shown in: the admin's setting for that event, else the club's zone. */
@@ -155,7 +160,7 @@ export function getSessionTimeZone(sessionDate: string, settings?: EventSettings
 
 /**
  * Where the session stands. `counts.in` is how many players are confirmed in. The boundaries are
- * inclusive of the later phase: exactly 6:00 PM is locked, exactly 8:00 PM is live.
+ * inclusive of the later phase: exactly the cutoff is locked, exactly 8:00 PM is live.
  */
 export function getPhase(args: {
   now: Date

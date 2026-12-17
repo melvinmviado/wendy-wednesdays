@@ -12,7 +12,7 @@ export const RSVP_POLL_MS = 30_000
  * Refreshes every 30s while the tab is visible and whenever it becomes visible again. This
  * polls rather than using Realtime: the rsvps table is sealed (no SELECT for anon, because it
  * holds device tokens), so postgres_changes cannot reach the browser. The same tick moves the
- * clock, which is what flips the phase at 6:00, 8:00 and 10:00 PM without a reload.
+ * clock, which is what flips the phase at the cutoff, 8:00 and 10:00 PM without a reload.
  */
 export function useRsvpSync(api: RsvpApi, token: string,
   pollMs: number = RSVP_POLL_MS,

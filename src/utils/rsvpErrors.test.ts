@@ -14,6 +14,7 @@ describe('toRsvpError', () => {
     ['RV010', 'NAME_ON_LIST'],
     ['RV011', 'ADDED_BY_ORGANIZER'],
     ['RV012', 'RATE_LIMITED'],
+    ['RV013', 'PAIR_NIGHT'],
     ['P0002', 'GUEST_GONE'],
     ['RV007', 'BAD_REQUEST'],
     ['RV008', 'BAD_REQUEST'],

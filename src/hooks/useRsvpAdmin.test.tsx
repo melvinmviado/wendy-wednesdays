@@ -10,7 +10,7 @@ const p20 = { id: 'p20', name: 'Player 20' } // not in the seeded list
 const p1 = { id: 'p1', name: 'Player 1' } // seeded in
 const demo = () => createDemoRsvpApi({ now: () => new Date(), players: () => players })
 
-// Wed Nov 25 2026 in Toronto (EST): cutoff 6 PM = 23:00Z.
+// Run Wed Nov 25 2026 in Toronto (EST): cutoff Tue Nov 24, 8 PM = Nov 25 01:00Z.
 const at = (iso: string) => vi.setSystemTime(new Date(iso))
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
 
@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 const setup = async (opts: { isAdmin?: boolean; api?: RsvpApi } = {}) => {
-  at('2026-11-25T15:00:00Z')
+  at('2026-11-24T15:00:00Z')
   const api = opts.api ?? demo()
   const hook = renderHook(() => useRsvp({ api, isAdmin: opts.isAdmin ?? true }))
   await flush()
@@ -182,7 +182,7 @@ describe('useRsvpAdmin', () => {
     expect(result.current.inCount).toBe(10)
   })
 
-  it('still works after the 6 PM cutoff, as the database allows admins to', async () => {
+  it('still works after the cutoff, as the database allows admins to', async () => {
     const { result } = await setup()
     at('2026-11-25T23:30:00Z')
     let res
@@ -225,7 +225,7 @@ describe('useRsvpAdmin', () => {
   })
 
   it('puts a player past capacity on the waitlist', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = createDemoRsvpApi({ now: () => new Date(), players: () => players, capacity: 11 })
     const { result } = renderHook(() => useRsvp({ api, isAdmin: true }))
     await flush()

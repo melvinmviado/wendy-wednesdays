@@ -63,7 +63,7 @@ curl -i -X POST https://<project-ref>.supabase.co/functions/v1/generate-court-as
 ## How it behaves
 
 - **Courts.** The best four players start on the first court in the list, the next four on the second, and so on. Courts with no full foursome stay empty. Changing the list later renumbers a board already made, seat for seat; a shorter list is refused while players are seated on the courts it drops (`CA002`).
-- **When.** The job picks up a run once `rsvp_cutoff_at(run)` has passed: the cutoff the RSVP bar already enforces. That is the admin's saved cutoff ("Cutoff 24h before start" fills in start − 24h), or Wednesday 6 PM if none is saved. It stops at the end of the night.
+- **When.** The job picks up a run once `rsvp_cutoff_at(run)` has passed: the cutoff the RSVP bar already enforces. That is the admin's saved cutoff ("Cutoff 24h before start" fills in start − 24h), or Tuesday 8 PM (24 hours before the 8 PM start) if none is saved. It stops at the end of the night.
 - **Draft by default.** A new board is a draft only admins see. With **Auto-publish on generate** on, it is published at once.
 - **Generate now** (Admin > Event setup) works only after the cutoff.
   - If the run already has a board, it asks first. Regenerating starts the board over as a draft, unless auto-publish is on.

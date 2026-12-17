@@ -125,7 +125,7 @@ describe('wouldCloseRsvpNow', () => {
     expect(wouldCloseRsvpNow(at('2026-11-25T23:30:00Z'), saved, next('2026-11-25T18:00:00.000Z'))).toBe(false)
   })
   it('compares against the built-in schedule when nothing is saved', () => {
-    expect(wouldCloseRsvpNow(at('2026-11-25T19:00:00Z'), null, next('2026-11-25T18:00:00.000Z'))).toBe(true)
+    expect(wouldCloseRsvpNow(at('2026-11-24T19:00:00Z'), null, next('2026-11-24T18:00:00.000Z'))).toBe(true) // Tuesday, before the default cutoff
   })
 })
 

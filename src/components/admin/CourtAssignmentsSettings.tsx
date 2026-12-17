@@ -10,10 +10,12 @@ import { GenerateBoardSection } from './GenerateBoardSection'
 interface CourtAssignmentsSettingsProps {
   eventSettings: EventSettings | null
   toast: (kind: 'success' | 'error', message: string) => void
+  /** Fixed Pairing Nights: no board is generated for them (the cron job skips them too). */
+  pairNightDates?: string[]
 }
 
 /** Starting courts for the coming run: the court numbers, auto-publish, and "Generate now". */
-export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> = ({ eventSettings, toast }) => {
+export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> = ({ eventSettings, toast, pairNightDates = [] }) => {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000) // the cutoff passing enables "Generate now"
@@ -24,6 +26,7 @@ export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> =
   const { cutoffAt } = getScheduleTimestamps(sessionDate, eventSettings)
   const { snapshot, loading, error, refetch, save, generate } = useCourtSettings(sessionDate)
   const settings = snapshot?.settings ?? null
+  const pairNight = pairNightDates.includes(sessionDate)
 
   return (
     <section aria-labelledby="courts-heading" className="flex flex-col gap-3">
@@ -60,17 +63,24 @@ export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> =
             save={save}
             toast={toast}
           />
-          <GenerateBoardSection
-            meta={snapshot.meta}
-            hasRange={!!settings}
-            autoPublish={settings?.autoPublish ?? false}
-            lockAt={cutoffAt}
-            now={now}
-            timeZone={getSessionTimeZone(sessionDate, eventSettings)}
-            databaseReady={isSupabaseConfigured}
-            generate={generate}
-            toast={toast}
-          />
+          {pairNight ? (
+            <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-soft sm:p-6">
+              {formatSessionDate(sessionDate)} is a Fixed Pairing Night: teams register on their own, so no starting-court
+              board is generated for it. The court numbers above still apply to the next regular run.
+            </p>
+          ) : (
+            <GenerateBoardSection
+              meta={snapshot.meta}
+              hasRange={!!settings}
+              autoPublish={settings?.autoPublish ?? false}
+              lockAt={cutoffAt}
+              now={now}
+              timeZone={getSessionTimeZone(sessionDate, eventSettings)}
+              databaseReady={isSupabaseConfigured}
+              generate={generate}
+              toast={toast}
+            />
+          )}
         </>
       )}
     </section>

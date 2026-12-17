@@ -4,10 +4,10 @@ import { getPhase, getScheduleTimestamps, getSessionDate, isRsvpOpen } from './r
 
 const at = (iso: string) => new Date(iso)
 
-// Toronto is UTC-5 in winter (EST). The weekly default is Wednesday: cutoff 6 PM, live 8-10 PM.
+// Toronto is UTC-5 in winter (EST). The weekly default is Wednesday 8-10 PM, cutoff Tuesday 8 PM.
 const base: EventSettings = {
   rsvpOpenAt: null,
-  rsvpCutoffAt: '2026-11-25T20:00:00.000Z', // 3 PM, earlier than the default 6 PM
+  rsvpCutoffAt: '2026-11-25T20:00:00.000Z', // Wed 3 PM, later than the default (Tue 8 PM)
   eventStartAt: '2026-11-26T01:00:00.000Z', // Wed Nov 25, 8 PM
   eventEndAt: '2026-11-26T03:00:00.000Z', // 10 PM
   timezone: 'America/Toronto',
@@ -19,7 +19,8 @@ const base: EventSettings = {
 describe('isRsvpOpen', () => {
   it('closes at exactly the admin cutoff, not the default one', () => {
     expect(isRsvpOpen(at('2026-11-25T19:59:59Z'), base)).toBe(true)
-    expect(isRsvpOpen(at('2026-11-25T20:00:00Z'), base)).toBe(false) // the default rule would still be open
+    expect(isRsvpOpen(at('2026-11-25T20:00:00Z'), base)).toBe(false)
+    expect(isRsvpOpen(at('2026-11-25T19:59:59Z'), null)).toBe(false) // the default rule closed on Tuesday
   })
 
   it('reopens for next week once the event is over', () => {
@@ -28,8 +29,8 @@ describe('isRsvpOpen', () => {
 
   it('falls back to the weekly rule when there is no settings row', () => {
     for (const none of [null, undefined]) {
-      expect(isRsvpOpen(at('2026-11-25T22:59:00Z'), none)).toBe(true)
-      expect(isRsvpOpen(at('2026-11-25T23:00:00Z'), none)).toBe(false) // 6:00 PM
+      expect(isRsvpOpen(at('2026-11-25T00:59:00Z'), none)).toBe(true) // Tue 7:59 PM
+      expect(isRsvpOpen(at('2026-11-25T01:00:00Z'), none)).toBe(false) // Tue 8:00 PM
     }
   })
 
@@ -63,7 +64,7 @@ describe('schedule following the settings', () => {
   })
 
   it('does not apply the settings to a different date', () => {
-    expect(getScheduleTimestamps('2026-12-09', moved).cutoffAt.toISOString()).toBe('2026-12-09T23:00:00.000Z')
+    expect(getScheduleTimestamps('2026-12-09', moved).cutoffAt.toISOString()).toBe('2026-12-09T01:00:00.000Z') // Tue Dec 8, 8 PM
   })
 
   it('ignores a row with unparseable dates', () => {

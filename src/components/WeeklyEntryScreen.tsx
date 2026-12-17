@@ -6,12 +6,16 @@ import { SaveResultModal } from './SaveResultModal'
 import { EntryBoard } from './weekly/EntryBoard'
 import { HelpModal } from './weekly/HelpModal'
 import { btnGhost } from './weekly/styles'
+import { BreakSaveConfirm } from './weekly/BreakSaveConfirm'
+import type { PairNight } from '@/types/pairs'
 
 interface WeeklyEntryScreenProps {
   roster: PlayerScore[]
   onBackToLeaderboard: () => void
   onLeaderboardUpdated: () => void
   onAddNewPlayerToRoster: (newPlayer: PlayerScore) => void
+  /** No-points nights near today: saving asks first while there are any. */
+  breakNights?: PairNight[]
 }
 
 const WEEKS = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -21,9 +25,11 @@ export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
   onBackToLeaderboard,
   onLeaderboardUpdated,
   onAddNewPlayerToRoster,
+  breakNights = [],
 }) => {
   const w = useWeeklyEntry({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster })
   const [helpOpen, setHelpOpen] = useState(false)
+  const [confirmingBreak, setConfirmingBreak] = useState(false)
   const {
     selectedWeek,
     selectWeek,
@@ -38,6 +44,10 @@ export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
     legacyPlacedCount,
     dismissLegacyNotice,
   } = w
+  const saveWeek = async () => {
+    if (breakNights.length > 0) setConfirmingBreak(true)
+    else await handleSaveWeek()
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -121,7 +131,19 @@ export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
         </div>
       )}
 
-      <EntryBoard w={w} rosterSize={roster.length} />
+      <EntryBoard w={{ ...w, handleSaveWeek: saveWeek }} rosterSize={roster.length} />
+
+      {confirmingBreak && (
+        <BreakSaveConfirm
+          nights={breakNights}
+          weekNumber={selectedWeek}
+          onCancel={() => setConfirmingBreak(false)}
+          onConfirm={() => {
+            setConfirmingBreak(false)
+            void handleSaveWeek()
+          }}
+        />
+      )}
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 

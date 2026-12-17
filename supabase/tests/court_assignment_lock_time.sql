@@ -3,19 +3,19 @@
 -- One transaction, ROLLED BACK at the end. A failed check raises; "PASS ..." shows in Messages.
 --
 -- The lock time is public.rsvp_cutoff_at(date): the admin's cutoff for the run the Event setup
--- describes, else 6:00 PM Toronto time on the Wednesday. These runs are in 2027 so the Event setup
+-- describes, else Tuesday 8:00 PM Toronto time, 24 hours before the start. These runs are in 2027 so the Event setup
 -- (one row, for the current run) does not apply to them; if it ever does, the first check says so.
 -- 2027: DST starts Sun Mar 14 and ends Sun Nov 7. Clocks never change on a Wednesday (or the
--- Tuesday before), so 6:00 PM, and "24 hours before an 8:00 PM start", always exist exactly once.
+-- Tuesday before), so "24 hours before an 8:00 PM start" is always Tuesday 8:00 PM, exactly once.
 
 begin;
 
 create temp table t_runs (d date, cutoff_utc timestamptz, label text);
 insert into t_runs values
-  (date '2027-03-10', timestamptz '2027-03-10 23:00+00', 'Mar 10 (EST, the week before spring forward)'),
-  (date '2027-03-17', timestamptz '2027-03-17 22:00+00', 'Mar 17 (EDT, the week after)'),
-  (date '2027-11-03', timestamptz '2027-11-03 22:00+00', 'Nov 3 (EDT, the week before fall back)'),
-  (date '2027-11-10', timestamptz '2027-11-10 23:00+00', 'Nov 10 (EST, the week after)');
+  (date '2027-03-10', timestamptz '2027-03-10 01:00+00', 'Mar 10 (EST, the week before spring forward)'),
+  (date '2027-03-17', timestamptz '2027-03-17 00:00+00', 'Mar 17 (EDT, the week after)'),
+  (date '2027-11-03', timestamptz '2027-11-03 00:00+00', 'Nov 3 (EDT, the week before fall back)'),
+  (date '2027-11-10', timestamptz '2027-11-10 01:00+00', 'Nov 10 (EST, the week after)');
 
 do $$
 declare r record;
@@ -28,11 +28,14 @@ begin
     if public.rsvp_cutoff_at(r.d) <> r.cutoff_utc then
       raise exception 'FAIL cutoff for %: % (expected %)', r.label, public.rsvp_cutoff_at(r.d), r.cutoff_utc;
     end if;
-    if to_char(public.rsvp_cutoff_at(r.d) at time zone 'America/Toronto', 'Dy HH24:MI') <> 'Wed 18:00' then
-      raise exception 'FAIL cutoff for % is not Wed 6:00 PM in Toronto', r.label;
+    if to_char(public.rsvp_cutoff_at(r.d) at time zone 'America/Toronto', 'Dy HH24:MI') <> 'Tue 20:00' then
+      raise exception 'FAIL cutoff for % is not Tue 8:00 PM in Toronto', r.label;
+    end if;
+    if public.rsvp_live_start(r.d) - public.rsvp_cutoff_at(r.d) <> interval '24 hours' then
+      raise exception 'FAIL cutoff for % is not 24 hours before the start', r.label;
     end if;
   end loop;
-  raise notice 'PASS the cutoff is 6:00 PM Toronto time on both sides of both DST changes';
+  raise notice 'PASS the cutoff is Tuesday 8:00 PM Toronto time, 24 hours before the start, across both DST changes';
 end $$;
 
 -- The cron job's query: due from the cutoff exactly, not a second before, and not once the night

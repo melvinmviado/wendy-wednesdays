@@ -6,10 +6,10 @@ const players = Array.from({ length: 30 }, (_, i) => ({ id: `p${i + 1}`, name: `
 const player = (n: number): RsvpIdentity => ({ kind: 'player', playerId: `p${n}`, name: `Player ${n}` })
 const guest = (name: string): RsvpIdentity => ({ kind: 'guest', name })
 const tok = (n: number) => `device-token-${String(n).padStart(8, '0')}`
-const WED_MORNING = '2026-11-25T15:00:00Z'
+const TUE_MORNING = '2026-11-24T15:00:00Z'
 
 const make = (over: Parameters<typeof createDemoRsvpApi>[0] = {}) => {
-  const clock = { t: new Date(WED_MORNING) }
+  const clock = { t: new Date(TUE_MORNING) }
   return { clock, api: createDemoRsvpApi({ now: () => clock.t, players: () => players, ...over }) }
 }
 const code = (p: Promise<unknown>) =>
@@ -23,8 +23,8 @@ describe('demo RSVP api', () => {
     const { api } = make()
     const s = await api.getState(tok(1))
     expect(s).toMatchObject({ sessionDate: '2026-11-25', capacity: 24, inCount: 11, waitlistCount: 0, myStatus: null, myRsvps: [] })
-    expect(s.cutoffAt.toISOString()).toBe('2026-11-25T23:00:00.000Z')
-    expect(s.serverNow).toEqual(new Date(WED_MORNING))
+    expect(s.cutoffAt.toISOString()).toBe('2026-11-25T01:00:00.000Z') // Tue Nov 24, 8 PM EST
+    expect(s.serverNow).toEqual(new Date(TUE_MORNING))
     expect((await api.getRoster()).filter((r) => r.status === 'in')).toHaveLength(11)
   })
 
@@ -57,12 +57,12 @@ describe('demo RSVP api', () => {
     expect(back).toMatchObject({ position: 13, waitlistPosition: 1 })
   })
 
-  it('freezes everything from 6:00 PM', async () => {
+  it('freezes everything from the Tuesday 8:00 PM cutoff', async () => {
     const { api, clock } = make()
     await api.setRsvp({ identity: player(20), status: 'in', token: tok(1) })
-    clock.t = new Date('2026-11-25T22:59:59Z')
+    clock.t = new Date('2026-11-25T00:59:59Z')
     expect(await code(api.setRsvp({ identity: player(20), status: 'out', token: tok(1) }))).toBe('ok')
-    clock.t = new Date('2026-11-25T23:00:00Z')
+    clock.t = new Date('2026-11-25T01:00:00Z')
     expect(await code(api.setRsvp({ identity: player(20), status: 'in', token: tok(1) }))).toBe('CUTOFF_PASSED')
     expect(await code(api.setRsvp({ identity: guest('Late Guest'), status: 'in', token: tok(3) }))).toBe('CUTOFF_PASSED')
   })

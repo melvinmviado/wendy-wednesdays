@@ -131,6 +131,7 @@ export type RsvpErrorCode =
   | 'BAD_REQUEST'
   | 'FORBIDDEN'
   | 'PLAYER_UNAVAILABLE' // admin add: the player is archived or no longer exists
+  | 'PAIR_NIGHT' // a Fixed Pairing Night: teams register instead (RV013)
   | 'BUSY'
   | 'UNAVAILABLE' // the RSVP migration is not applied
   | 'NETWORK'
@@ -151,6 +152,7 @@ const MESSAGES: Record<RsvpErrorCode, string> = {
   BAD_REQUEST: "That RSVP couldn't be made. Refresh and try again.",
   FORBIDDEN: 'You can only RSVP as your own player.',
   PLAYER_UNAVAILABLE: "That player isn't available. They may have been archived or removed.",
+  PAIR_NIGHT: 'This Wednesday is a Fixed Pairing Night. Register a team instead.',
   BUSY: 'Hang on, your last change is still saving.',
   UNAVAILABLE: "RSVPs aren't set up yet.",
   NETWORK: "Can't reach the server. Check your connection and try again.",

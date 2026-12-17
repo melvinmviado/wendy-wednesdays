@@ -51,6 +51,8 @@ export function toRsvpError(e: unknown): RsvpError {
       return new RsvpError('ADDED_BY_ORGANIZER')
     case 'RV012':
       return new RsvpError('RATE_LIMITED', { message: 'Too many RSVPs from this network. Ask an admin for help.' })
+    case 'RV013': // 20261213000000_fixed_pair_nights.sql
+      return new RsvpError('PAIR_NIGHT')
     case 'RV007':
     case 'RV008':
       return new RsvpError('BAD_REQUEST')

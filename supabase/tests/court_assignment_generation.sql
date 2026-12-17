@@ -281,12 +281,12 @@ begin
   end if;
   raise notice 'PASS auto-publish stamps published_at and is logged as publish';
 
-  -- Cron: d2 is due between its cutoff (6 PM) and the end of its night (10 PM), d is not (it has a board).
-  if not exists (select 1 from public.court_assignment_due_sessions(timestamptz '2020-01-08 19:00 America/Toronto') x
+  -- Cron: d2 is due between its cutoff (Tue 8 PM) and the end of its night (Wed 10 PM), d is not (it has a board).
+  if not exists (select 1 from public.court_assignment_due_sessions(timestamptz '2020-01-07 20:00 America/Toronto') x
                   where x = t.d2) then
     raise exception 'FAIL d2 is not due after its cutoff';
   end if;
-  if exists (select 1 from public.court_assignment_due_sessions(timestamptz '2020-01-08 17:00 America/Toronto') x
+  if exists (select 1 from public.court_assignment_due_sessions(timestamptz '2020-01-07 19:59 America/Toronto') x
               where x = t.d2) then
     raise exception 'FAIL d2 is due before its cutoff';
   end if;

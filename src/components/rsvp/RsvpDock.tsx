@@ -16,6 +16,7 @@ import { RsvpBar } from './RsvpBar'
 import { WhosPlayingSheet } from './WhosPlayingSheet'
 import { courtBoardPath } from '../../lib/publicCourtBoard'
 import { useCourtsPublished } from '../../hooks/usePublicCourtBoard'
+import { PairNightDockBar } from './PairNightDockBar'
 
 export const UNDO_MS = 5000
 
@@ -32,6 +33,14 @@ interface RsvpDockProps {
   toast: Pick<ToastApi, 'push' | 'dismiss'>
   /** Tests inject one; the app uses Supabase or the in-memory demo. */
   api?: RsvpApi
+  /**
+   * Fixed Pairing Nights (YYYY-MM-DD). When the current run is one of them the bar points to team
+   * registration instead. While this is null (still loading) nothing shows, so the RSVP bar never
+   * flashes up for a night it won't serve.
+   */
+  pairNightDates?: string[] | null
+  /** Opens the Fixed Pairing tab (from the Fixed Pairing Night bar). */
+  onOpenPairs?: () => void
 }
 
 /**
@@ -40,7 +49,7 @@ interface RsvpDockProps {
  * behind it, and a fixed bar at z-40: above the page and the sticky nav (z-30), under every
  * modal and sheet (z-50) and the toasts (z-60).
  */
-export const RsvpDock: React.FC<RsvpDockProps> = ({ players, toast, api }) => {
+export const RsvpDock: React.FC<RsvpDockProps> = ({ players, toast, api, pairNightDates = [], onOpenPairs }) => {
   const claimed = useMyPlayer()
   const { isAdmin } = useIsAdmin()
   const { settings, refetch: refetchSettings } = useEventSettings()
@@ -87,6 +96,9 @@ export const RsvpDock: React.FC<RsvpDockProps> = ({ players, toast, api }) => {
   const courtsHref = courtsPublished && r.sessionDate ? courtBoardPath(r.sessionDate) : null
 
   if (r.unavailable) return null // the RSVP migration is not applied: stay out of the way
+  // Teams register on the Fixed Pairing tab; the database refuses individual RSVPs (RV013).
+  if (pairNightDates === null) return null
+  if (r.sessionDate && pairNightDates.includes(r.sessionDate)) return <PairNightDockBar sessionDate={r.sessionDate} onOpenPairs={onOpenPairs} />
 
   const canRsvp = view.kind === 'open' || view.kind === 'full'
   const fail = (message: string) => toast.push('error', message)

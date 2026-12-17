@@ -9,7 +9,7 @@ const players = Array.from({ length: 30 }, (_, i) => ({ id: `p${i + 1}`, name: `
 const ann = { kind: 'player', playerId: 'p20', name: 'Player 20' } as const
 const demo = () => createDemoRsvpApi({ now: () => new Date(), players: () => players })
 
-// Wed Nov 25 2026 in Toronto (EST): cutoff 6 PM = 23:00Z, live 8 PM = 01:00Z, end 10 PM = 03:00Z.
+// Run Wed Nov 25 2026 in Toronto (EST): cutoff Tue 8 PM = Nov 25 01:00Z, live Wed 8 PM = Nov 26 01:00Z, end 10 PM = 03:00Z.
 const at = (iso: string) => vi.setSystemTime(new Date(iso))
 const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const flush = () => advance(0)
@@ -27,7 +27,7 @@ afterEach(() => {
 
 describe('useRsvp', () => {
   it('loads state and derives the phase', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api }))
     expect(result.current.loading).toBe(true)
@@ -36,14 +36,14 @@ describe('useRsvp', () => {
     expect(result.current).toMatchObject({ loading: false, phase: 'open', sessionDate: '2026-11-25', inCount: 11, capacity: 24 })
   })
 
-  it('flips the phase at 6:00, 8:00 and 10:00 PM without a reload', async () => {
-    at('2026-11-25T22:59:40Z') // 5:59:40 PM
+  it('flips the phase at the Tuesday 8:00 PM cutoff, then 8:00 and 10:00 PM Wednesday, without a reload', async () => {
+    at('2026-11-25T00:59:40Z') // Tue 7:59:40 PM
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api }))
     await flush()
     expect(result.current.phase).toBe('open')
 
-    await advance(30_000) // 6:00:10 PM
+    await advance(30_000) // Tue 8:00:10 PM
     expect(result.current.phase).toBe('locked')
 
     at('2026-11-26T00:59:45Z')
@@ -56,7 +56,7 @@ describe('useRsvp', () => {
   })
 
   it('corrects for a device clock that is wrong', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const real = demo()
     // The "server" says it is 6:30 PM while this device thinks it is 10 AM.
     const api: RsvpApi = {
@@ -70,7 +70,7 @@ describe('useRsvp', () => {
   })
 
   it('refreshes on every poll and when the tab becomes visible', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const getState = vi.spyOn(api, 'getState')
     renderHook(() => useRsvp({ api }))
@@ -83,7 +83,7 @@ describe('useRsvp', () => {
   })
 
   it('does not poll while the tab is hidden', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const getState = vi.spyOn(api, 'getState')
     renderHook(() => useRsvp({ api }))
@@ -94,7 +94,7 @@ describe('useRsvp', () => {
   })
 
   it('setIn updates at once, remembers who you are, and cancel reuses it', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api }))
     await flush()
@@ -110,7 +110,7 @@ describe('useRsvp', () => {
   })
 
   it('shows the change immediately and rolls it back when the server refuses', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const real = demo()
     let reject!: (e: unknown) => void
     const api: RsvpApi = { ...real, setRsvp: () => new Promise<SetRsvpResult>((_, rej) => { reject = rej }) }
@@ -129,7 +129,7 @@ describe('useRsvp', () => {
   })
 
   it('refuses a second change while one is saving', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const real = demo()
     const api: RsvpApi = { ...real, setRsvp: () => new Promise<SetRsvpResult>(() => {}) }
     const { result } = renderHook(() => useRsvp({ api }))
@@ -141,7 +141,7 @@ describe('useRsvp', () => {
   })
 
   it('does not let an older poll undo a change that just landed', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const real = demo()
     let release!: () => void
     const slowState: RsvpApi['getState'] = async (t) => {
@@ -174,7 +174,7 @@ describe('useRsvp', () => {
   })
 
   it('asks who you are when nothing is remembered', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api }))
     await flush()
@@ -184,7 +184,7 @@ describe('useRsvp', () => {
   })
 
   it('forgets a remembered name the server says is not ours', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     localStorage.setItem('wendy_rsvp_identity', JSON.stringify(ann))
     const real = demo()
     const api: RsvpApi = { ...real, setRsvp: async () => { throw new RsvpError('NAME_CLAIMED') } }
@@ -197,7 +197,7 @@ describe('useRsvp', () => {
   })
 
   it('passes a "did you mean" suggestion through for a guest name that matches a player', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api }))
     await flush()
@@ -208,7 +208,7 @@ describe('useRsvp', () => {
   })
 
   it('RSVPs as the claimed player and never stores an identity', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const claimedPlayer = { id: 'p25', name: 'Player 25' }
     const api = demo()
     const { result } = renderHook(() => useRsvp({ api, claimedPlayer }))
@@ -220,7 +220,7 @@ describe('useRsvp', () => {
   })
 
   it('reports the waitlist place for someone past capacity', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const api = createDemoRsvpApi({ now: () => new Date(), players: () => players, capacity: 11 }) // seeded list already fills it
     const { result } = renderHook(() => useRsvp({ api }))
     await flush()
@@ -230,7 +230,7 @@ describe('useRsvp', () => {
   })
 
   it('stops polling and says so when the migration is missing', async () => {
-    at('2026-11-25T15:00:00Z')
+    at('2026-11-24T15:00:00Z')
     const getState = vi.fn().mockRejectedValue(new RsvpError('UNAVAILABLE'))
     const no = async () => { throw new Error('no') }
     const api: RsvpApi = { getState, getRoster: async () => [], setRsvp: no, adminAddRsvp: no, adminRemoveRsvp: no, adminAddGuest: no, adminRemoveGuest: no, adminRenameGuest: no }

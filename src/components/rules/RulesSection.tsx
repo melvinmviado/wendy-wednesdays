@@ -1,5 +1,5 @@
 import React from 'react'
-import { ArrowUpDown, CalendarClock, MapPin, Swords, Trophy, UserPlus, type LucideIcon } from 'lucide-react'
+import { ArrowUpDown, CalendarClock, Handshake, MapPin, Swords, Trophy, UserPlus, type LucideIcon } from 'lucide-react'
 import type { RulesBlock, RulesIconKey, RulesSectionContent } from '../../content/rules'
 
 const ICONS: Record<RulesIconKey, LucideIcon> = {
@@ -7,6 +7,7 @@ const ICONS: Record<RulesIconKey, LucideIcon> = {
   points: Trophy,
   rsvp: CalendarClock,
   guests: UserPlus,
+  pairs: Handshake,
   gym: MapPin,
   games: Swords,
 }

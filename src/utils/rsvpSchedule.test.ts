@@ -67,33 +67,33 @@ describe('getSessionDate', () => {
 describe('getScheduleTimestamps', () => {
   it('uses UTC-5 in winter', () => {
     const t = getScheduleTimestamps('2026-11-25')
-    expect(iso(t.cutoffAt)).toBe('2026-11-25T23:00:00.000Z')
+    expect(iso(t.cutoffAt)).toBe('2026-11-25T01:00:00.000Z') // Tue 8 PM EST
     expect(iso(t.liveStart)).toBe('2026-11-26T01:00:00.000Z')
     expect(iso(t.liveEnd)).toBe('2026-11-26T03:00:00.000Z')
   })
 
   it('uses UTC-4 in summer', () => {
     const t = getScheduleTimestamps('2026-07-01')
-    expect(iso(t.cutoffAt)).toBe('2026-07-01T22:00:00.000Z')
+    expect(iso(t.cutoffAt)).toBe('2026-07-01T00:00:00.000Z') // Tue 8 PM EDT
     expect(iso(t.liveStart)).toBe('2026-07-02T00:00:00.000Z')
     expect(iso(t.liveEnd)).toBe('2026-07-02T02:00:00.000Z')
   })
 
   it('follows the spring change: Mar 4 is EST, Mar 11 is EDT', () => {
-    expect(iso(getScheduleTimestamps('2026-03-04').cutoffAt)).toBe('2026-03-04T23:00:00.000Z')
-    expect(iso(getScheduleTimestamps('2026-03-11').cutoffAt)).toBe('2026-03-11T22:00:00.000Z')
+    expect(iso(getScheduleTimestamps('2026-03-04').cutoffAt)).toBe('2026-03-04T01:00:00.000Z')
+    expect(iso(getScheduleTimestamps('2026-03-11').cutoffAt)).toBe('2026-03-11T00:00:00.000Z')
   })
 
   it('follows the fall change: Oct 28 is EDT, Nov 4 is EST', () => {
-    expect(iso(getScheduleTimestamps('2026-10-28').cutoffAt)).toBe('2026-10-28T22:00:00.000Z')
-    expect(iso(getScheduleTimestamps('2026-11-04').cutoffAt)).toBe('2026-11-04T23:00:00.000Z')
+    expect(iso(getScheduleTimestamps('2026-10-28').cutoffAt)).toBe('2026-10-28T00:00:00.000Z')
+    expect(iso(getScheduleTimestamps('2026-11-04').cutoffAt)).toBe('2026-11-04T01:00:00.000Z')
   })
 
-  it('is always 6 PM, 8 PM and 10 PM Toronto time', () => {
-    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hourCycle: 'h23', hour: 'numeric', minute: 'numeric' })
+  it('is always Tuesday 8 PM, then Wednesday 8 PM and 10 PM, Toronto time', () => {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Toronto', hourCycle: 'h23', weekday: 'short', hour: 'numeric', minute: 'numeric' })
     for (const day of ['2026-03-04', '2026-03-11', '2026-10-28', '2026-11-04', '2027-03-10', '2027-03-17']) {
       const t = getScheduleTimestamps(day)
-      expect([t.cutoffAt, t.liveStart, t.liveEnd].map((d) => fmt.format(d))).toEqual(['18:00', '20:00', '22:00'])
+      expect([t.cutoffAt, t.liveStart, t.liveEnd].map((d) => fmt.format(d))).toEqual(['Tue 20:00', 'Wed 20:00', 'Wed 22:00'])
     }
   })
 
@@ -105,14 +105,15 @@ describe('getScheduleTimestamps', () => {
 describe('getPhase', () => {
   const phase = (iso: string, inCount = 0) => getPhase({ now: at(iso), counts: { in: inCount } })
 
-  it('is open early in the week and on Wednesday before the cutoff', () => {
+  it('is open early in the week and on Tuesday before the cutoff', () => {
     expect(phase('2026-11-19T15:00:00Z')).toBe('open')
-    expect(phase('2026-11-25T22:59:00Z')).toBe('open') // 5:59 PM
+    expect(phase('2026-11-25T00:59:00Z')).toBe('open') // Tue 7:59 PM
   })
 
-  it('is locked from exactly 6:00 PM until 8:00 PM', () => {
-    expect(phase('2026-11-25T23:00:00Z')).toBe('locked') // 6:00 PM
-    expect(phase('2026-11-26T00:59:00Z')).toBe('locked') // 7:59 PM
+  it('is locked from exactly Tuesday 8:00 PM until Wednesday 8:00 PM', () => {
+    expect(phase('2026-11-25T01:00:00Z')).toBe('locked') // Tue 8:00 PM
+    expect(phase('2026-11-25T23:00:00Z')).toBe('locked') // Wed 6:00 PM
+    expect(phase('2026-11-26T00:59:00Z')).toBe('locked') // Wed 7:59 PM
   })
 
   it('is live from exactly 8:00 PM until 10:00 PM', () => {
@@ -126,10 +127,10 @@ describe('getPhase', () => {
   })
 
   it('is full only at capacity, and only before the cutoff', () => {
-    expect(phase('2026-11-25T15:00:00Z', CAPACITY - 1)).toBe('open')
-    expect(phase('2026-11-25T15:00:00Z', CAPACITY)).toBe('full')
-    expect(phase('2026-11-25T15:00:00Z', CAPACITY + 5)).toBe('full')
-    expect(phase('2026-11-25T23:00:00Z', CAPACITY)).toBe('locked')
+    expect(phase('2026-11-24T15:00:00Z', CAPACITY - 1)).toBe('open')
+    expect(phase('2026-11-24T15:00:00Z', CAPACITY)).toBe('full')
+    expect(phase('2026-11-24T15:00:00Z', CAPACITY + 5)).toBe('full')
+    expect(phase('2026-11-25T01:00:00Z', CAPACITY)).toBe('locked')
     expect(phase('2026-11-26T01:00:00Z', CAPACITY)).toBe('live')
   })
 
@@ -138,8 +139,8 @@ describe('getPhase', () => {
   })
 
   it('moves at the right instant on a DST-change week', () => {
-    expect(phase('2026-03-11T21:59:00Z')).toBe('open') // 5:59 PM EDT
-    expect(phase('2026-03-11T22:00:00Z')).toBe('locked') // 6:00 PM EDT
+    expect(phase('2026-03-10T23:59:00Z')).toBe('open') // Tue 7:59 PM EDT
+    expect(phase('2026-03-11T00:00:00Z')).toBe('locked') // Tue 8:00 PM EDT
     expect(phase('2026-03-12T00:00:00Z')).toBe('live') // 8:00 PM EDT
   })
 })

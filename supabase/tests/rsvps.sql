@@ -14,6 +14,17 @@
 
 begin;
 
+-- The next Wednesday may be a Fixed Pairing Night (20261213000000_fixed_pair_nights.sql), which
+-- refuses individual RSVPs (RV013). These tests need regular nights: clear the per-night
+-- overrides for the length of the test (rolled back with everything else).
+do $$
+begin
+  if to_regclass('public.event_nights') is not null then
+    delete from public.pair_teams;
+    delete from public.event_nights;
+  end if;
+end $$;
+
 -- Fixtures (SQL editor's privileged role) ----------------------------------------------
 create temp table t_s as select 'rv-' || substr(gen_random_uuid()::text, 1, 8) as suffix;
 create temp table t_u (name text primary key, id uuid not null default gen_random_uuid());
@@ -21,7 +32,7 @@ create temp table t_p (name text primary key, id uuid not null default gen_rando
 create temp table t_b (n integer primary key, id uuid not null default gen_random_uuid());
 create temp table t_x (k text primary key, v integer);
 create temp table t_r (k text primary key, id uuid);
--- d: next Wednesday strictly after today (Toronto), always inside the open window. past: two weeks earlier.
+-- d: next Wednesday strictly after today (Toronto): open, except Tuesday after 8 PM (see the SKIP check). past: two weeks earlier.
 create temp table t_d as
   with x as (
     select (now() at time zone 'America/Toronto')::date as today,
@@ -31,6 +42,13 @@ create temp table t_d as
          today + coalesce(nullif((3 - dow + 7) % 7, 0), 7) - 14 as past
   from x;
 grant select on t_s, t_u, t_p, t_b, t_d to anon, authenticated;
+-- d is the next run. From its cutoff (Tuesday 8:00 PM Toronto) to midnight it is closed, and the run
+-- after it is more than 7 days away (RV007), so there is no open date to test with.
+do $$ begin
+  if now() >= public.rsvp_cutoff_at((select d from t_d)) then
+    raise exception 'SKIP: RSVPs for % are already closed; run this test after midnight Toronto time', (select d from t_d);
+  end if;
+end $$;
 grant all on t_x, t_r to anon, authenticated;
 
 insert into t_u (name) values ('alice'), ('bob'), ('carol'), ('adm');
@@ -90,9 +108,9 @@ end $$;
 -- ---------------------------------------------------------------- schedule functions (privileged)
 do $$
 begin
-  if public.rsvp_cutoff_at(date '2026-11-25') <> timestamptz '2026-11-25 23:00:00+00' then raise exception 'FAIL cutoff in winter'; end if;
-  if public.rsvp_cutoff_at(date '2026-03-04') <> timestamptz '2026-03-04 23:00:00+00' then raise exception 'FAIL cutoff before spring DST'; end if;
-  if public.rsvp_cutoff_at(date '2026-03-11') <> timestamptz '2026-03-11 22:00:00+00' then raise exception 'FAIL cutoff after spring DST'; end if;
+  if public.rsvp_cutoff_at(date '2026-11-25') <> timestamptz '2026-11-25 01:00:00+00' then raise exception 'FAIL cutoff in winter (Tue 8 PM EST)'; end if;
+  if public.rsvp_cutoff_at(date '2026-03-04') <> timestamptz '2026-03-04 01:00:00+00' then raise exception 'FAIL cutoff before spring DST'; end if;
+  if public.rsvp_cutoff_at(date '2026-03-11') <> timestamptz '2026-03-11 00:00:00+00' then raise exception 'FAIL cutoff after spring DST'; end if;
   if public.rsvp_live_start(date '2026-11-25') <> timestamptz '2026-11-26 01:00:00+00' then raise exception 'FAIL live start'; end if;
   if public.rsvp_live_end(date '2026-11-25') <> timestamptz '2026-11-26 03:00:00+00' then raise exception 'FAIL live end'; end if;
   raise notice 'PASS cutoff and live window follow Toronto time across DST';
