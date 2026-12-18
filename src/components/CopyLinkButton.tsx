@@ -61,10 +61,11 @@ export const CopyLinkButton: React.FC<CopyLinkButtonProps> = ({ url, label = 'Sh
       <button
         type="button"
         onClick={copy}
+        aria-label={label} // a constant name; the live region below announces the result
         className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-raised cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
       >
         <Icon className={`h-4 w-4 ${state === 'copied' ? 'text-ok' : ''}`} aria-hidden="true" />
-        <span aria-hidden={state !== 'idle'}>{text}</span>
+        <span aria-hidden="true">{text}</span>
       </button>
       {/* Announces the result; the button text is hidden from assistive tech while it shows feedback */}
       <span aria-live="polite" className="sr-only">

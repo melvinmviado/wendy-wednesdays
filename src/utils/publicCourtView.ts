@@ -79,3 +79,15 @@ export function boardAsText(view: PublicView, title: string, url: string): strin
   lines.push(url)
   return lines.join('\n')
 }
+
+/** A board's run against the current session: an old link, this week's run, or one still ahead. */
+export type BoardTiming = 'past' | 'current' | 'future'
+
+export function boardTiming(sessionDate: string, currentSession: string): BoardTiming {
+  return sessionDate < currentSession ? 'past' : sessionDate > currentSession ? 'future' : 'current'
+}
+
+/** Error copy for visitors: never the admin-facing message (migrations, permissions, raw errors). */
+export function publicBoardErrorMessage(code: string): string {
+  return code === 'NETWORK' ? 'Check your connection and try again.' : "The courts aren't available right now. Try again in a moment."
+}

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ComponentType } from 'react'
 import { Route, Routes } from 'react-router'
 import App from './App'
+import { LoadingState } from './components/ui/LoadingState'
 
 /** A route component that is downloaded on first visit. Pages use named exports. */
 function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType) {
@@ -20,17 +21,24 @@ const AdminResultsPage = page(() => import('./pages/admin/AdminResultsPage'), (m
 const AdminClaimsPage = page(() => import('./pages/admin/AdminClaimsPage'), (m) => m.AdminClaimsPage)
 const AdminNotFound = page(() => import('./pages/admin/AdminNotFound'), (m) => m.AdminNotFound)
 const CourtBoardPage = page(() => import('./pages/CourtBoardPage'), (m) => m.CourtBoardPage)
+const CurrentCourtsRedirect = page(() => import('./pages/CourtBoardPage'), (m) => m.CurrentCourtsRedirect)
+const EventCourtsRedirect = page(() => import('./pages/CourtBoardPage'), (m) => m.EventCourtsRedirect)
 const RulesPage = page(() => import('./pages/RulesPage'), (m) => m.RulesPage)
+const NotFoundPage = page(() => import('./pages/NotFoundPage'), (m) => m.NotFoundPage)
 
 function PageLoading() {
   return (
-    <p role="status" className="p-8 text-center text-sm text-muted">
-      Loading…
-    </p>
+    <div className="grid min-h-screen place-items-center bg-ground">
+      <LoadingState label="Loading…" />
+    </div>
   )
 }
 
-/** Every URL. The existing single-page app owns "/" and anything unknown; /admin/* is guarded by AdminLayout. */
+/**
+ * Every URL. The single-page app owns "/" (where every magic-link and OAuth return lands: the
+ * redirect is the bare origin), /admin/* is guarded by AdminLayout, and anything unknown gets a
+ * public "Page not found".
+ */
 export function AppRoutes() {
   return (
     <Suspense fallback={<PageLoading />}>
@@ -47,8 +55,11 @@ export function AppRoutes() {
           <Route path="*" element={<AdminNotFound />} />
         </Route>
         <Route path="/rules" element={<RulesPage />} />
+        <Route path="/courts" element={<CurrentCourtsRedirect />} />
         <Route path="/events/:id/courts" element={<CourtBoardPage />} />
-        <Route path="*" element={<App />} />
+        <Route path="/events/:id" element={<EventCourtsRedirect />} />
+        <Route path="/" element={<App />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   )
