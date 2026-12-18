@@ -6,12 +6,20 @@ import { IconButton } from '@/components/ui/IconButton'
 
 const TOPICS: { title: string; body: string }[] = [
   {
+    title: 'Week',
+    body: 'The screen opens on the first week with no saved results. A tick and a number on a week button mean that week already has results for that many players. Saving over them asks first.',
+  },
+  {
     title: 'Seating',
-    body: 'Tap a name in the roster to seat that player in the next open slot. Being seated means they attended. Tap in finishing order: the 1st and 2nd players tapped are the winning team, the 3rd and 4th are the runners-up, then the next court starts. Courts are added automatically. Tap an empty slot first to choose exactly where the next player goes.',
+    body: 'Tap a name in the roster (sorted by name) to seat that player in the next open slot. Being seated means they attended. Tap in finishing order: the 1st and 2nd players tapped are the winning team, the 3rd and 4th are the runners-up, then the next court starts. Courts are added automatically. Tap an empty slot first to choose exactly where the next player goes. On a phone, the "Next" line above the roster says where the next tap goes.',
+  },
+  {
+    title: 'Search',
+    body: 'Type part of a name to filter the roster. Press Enter to seat the only match. The search clears after each seat, ready for the next name.',
   },
   {
     title: 'Swap',
-    body: 'Tap a seated player (on the court or dimmed in the roster), then tap another seated player. The two trade places and each takes the points of the slot they land in.',
+    body: 'Tap a seated player (on the court or dimmed in the roster), then tap another seated player. The two trade places and each takes the points of the slot they land in. "Swap 1st/2nd" on a court flips its two teams in one tap; the points stay with the places.',
   },
   {
     title: 'Move',
@@ -19,23 +27,27 @@ const TOPICS: { title: string; body: string }[] = [
   },
   {
     title: 'Remove',
-    body: 'Press the X on a seated player, or Remove in the bar that appears after tapping them. Removing means the player did not attend that week. They go back to the unseated part of the roster and are marked absent when you save.',
+    body: 'Press the X on a seated player, or Remove in the bar that appears after tapping them. Removing means the player did not attend that week. Undo in the message that appears puts them back. They are marked absent when you save.',
   },
   {
     title: 'Quick add',
-    body: 'Type a new name in "Quick add player" and press Add. The player is created and seated straight away.',
+    body: 'Type a new name in "Quick add player" and press Add. The player is created and seated straight away; the result shows under the field.',
   },
   {
     title: 'Select All',
-    body: 'Seats the whole roster in roster order. If anyone is already seated you are asked first, because it replaces the current placement and resets points to their defaults.',
+    body: 'Seats the whole roster in roster order. You are asked first when that is more than 8 players or when anyone is already seated, because it replaces the current placement and resets points to their defaults.',
   },
   {
     title: 'Reset Courts',
-    body: 'Removes every player from the courts after you confirm. Nothing is saved until you press Save, so switching weeks or reloading the page discards unsaved changes.',
+    body: 'Sends every player back to the roster after you confirm. Saved results stay as they are until you press Save.',
   },
   {
     title: 'Points and saving',
-    body: 'Each team has one points stepper (steps of 5) shared by both partners. Courts with fewer than four players are allowed, but you are asked to confirm. Save writes attendance and points for the week and recomputes the leaderboard.',
+    body: 'Each team has one points value shared by both partners: type a number, or use minus and plus to step by 1. Courts with fewer than four players are allowed, but you are asked to confirm. Save writes attendance and points for the week and recomputes the leaderboard. If someone else saved the same week since you opened it, you are asked before anything is overwritten.',
+  },
+  {
+    title: 'Unsaved changes',
+    body: 'Until you save, the bar at the bottom says "Unsaved changes" and this device keeps your seating. If the page reloads or you leave, opening the same week again offers to restore it.',
   },
 ]
 

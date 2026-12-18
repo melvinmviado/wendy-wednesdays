@@ -12,12 +12,13 @@ interface SaveResultModalProps {
   result: SaveResult | null
   weekNumber: number
   onClose: () => void
-  onViewStandings: () => void
+  /** Goes to the public leaderboard ("/"), so the admin can check the result. */
+  onViewLeaderboard: () => void
   onRetry: () => void
 }
 
 /** The outcome of saving a week: built on ModalShell, so it is labelled, traps focus and returns it. */
-export const SaveResultModal: React.FC<SaveResultModalProps> = ({ result, weekNumber, onClose, onViewStandings, onRetry }) => {
+export const SaveResultModal: React.FC<SaveResultModalProps> = ({ result, weekNumber, onClose, onViewLeaderboard, onRetry }) => {
   const primaryRef = useRef<HTMLButtonElement>(null)
   if (!result) return null
   const isSuccess = result.status === 'success'
@@ -34,15 +35,15 @@ export const SaveResultModal: React.FC<SaveResultModalProps> = ({ result, weekNu
       </div>
       <div className="mt-6 flex gap-2">
         <button type="button" onClick={onClose} className={buttonClass({ variant: 'secondary', className: 'flex-1' })}>
-          {isSuccess ? 'Stay Here' : 'Close'}
+          {isSuccess ? 'Keep editing' : 'Close'}
         </button>
         <button
           ref={primaryRef}
           type="button"
-          onClick={isSuccess ? onViewStandings : onRetry}
+          onClick={isSuccess ? onViewLeaderboard : onRetry}
           className={buttonClass({ variant: 'primary', className: 'flex-1' })}
         >
-          {isSuccess ? 'View Standings' : 'Try Again'}
+          {isSuccess ? 'View leaderboard' : 'Try again'}
         </button>
       </div>
     </ModalShell>

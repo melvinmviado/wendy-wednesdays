@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { demoPairNight } from '@/data/pairNightsDemo'
 import type { WeeklyEntry } from '@/hooks/useWeeklyEntry'
 import type { PairNight } from '@/types/pairs'
@@ -9,7 +10,22 @@ const handleSaveWeek = vi.fn(async () => {})
 
 // Only the save path matters here: a stub entry state and a board that is just the save button.
 vi.mock('@/hooks/useWeeklyEntry', () => ({
-  useWeeklyEntry: () => ({ selectedWeek: 5, selectWeek: () => {}, saveResult: null, setSaveResult: () => {}, legacyPlacedCount: 0, handleSaveWeek }),
+  useWeeklyEntry: () => ({
+    selectedWeek: 5,
+    selectWeek: () => {},
+    recordedWeeks: new Map(),
+    recordedFailed: false,
+    canSaveDate: false,
+    saveResult: null,
+    setSaveResult: () => {},
+    legacyPlacedCount: 0,
+    draftOffer: null,
+    staleWeek: null,
+    errorMsg: null,
+    announcement: '',
+    isDirty: false,
+    handleSaveWeek,
+  }),
 }))
 vi.mock('./EntryBoard', () => ({
   EntryBoard: ({ w }: { w: WeeklyEntry }) => <button onClick={() => void w.handleSaveWeek()}>Save week</button>,
@@ -17,7 +33,9 @@ vi.mock('./EntryBoard', () => ({
 
 const renderScreen = (breakNights?: PairNight[]) =>
   render(
-    <WeeklyEntryScreen roster={[]} onBackToLeaderboard={() => {}} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} breakNights={breakNights} />,
+    <MemoryRouter>
+      <WeeklyEntryScreen roster={[]} onBackToLeaderboard={() => {}} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} breakNights={breakNights} />
+    </MemoryRouter>,
   )
 
 describe('saving a week during a break', () => {
