@@ -1,5 +1,8 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useRef } from 'react'
 import { X } from 'lucide-react'
+import { useBackdropClose } from '@/hooks/useBackdropClose'
+import { useDialogBehavior } from '@/hooks/useDialogBehavior'
+import { IconButton } from '@/components/ui/IconButton'
 
 const TOPICS: { title: string; body: string }[] = [
   {
@@ -36,42 +39,31 @@ const TOPICS: { title: string; body: string }[] = [
   },
 ]
 
+/** Bottom sheet on a phone, centred dialog from sm. Escape, focus trap, scroll lock and focus return via useDialogBehavior. */
 export const HelpModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+  const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    closeRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  useDialogBehavior(open, panelRef, onClose, { initialFocusRef: closeRef })
+  const backdrop = useBackdropClose(onClose)
 
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ground/90 p-0 sm:items-center sm:p-4" {...backdrop}>
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="entry-help-title"
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface shadow-2xl sm:rounded-2xl"
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface outline-none sm:rounded-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <h3 id="entry-help-title" className="text-lg font-black text-ink">
+          <h2 id="entry-help-title" className="text-lg font-bold text-ink">
             How weekly entry works
-          </h3>
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close help"
-            className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-raised text-ink-soft hover:text-ink cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          </h2>
+          <IconButton ref={closeRef} label="Close help" icon={X} tone="secondary" onClick={onClose} />
         </header>
         <dl className="flex flex-col gap-4 overflow-y-auto px-5 py-4">
           {TOPICS.map((t) => (

@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { PlayerScore } from '../../types/leaderboard'
-import { ModalShell, modalBtn, modalBtnQuiet } from './ModalShell'
+import { ModalShell, modalBtnDanger, modalBtnQuiet } from './ModalShell'
 
 interface ArchivePlayerDialogProps {
   player: PlayerScore
@@ -28,7 +28,7 @@ export const ArchivePlayerDialog: React.FC<ArchivePlayerDialogProps> = ({ player
         <button type="button" onClick={onClose} disabled={busy} className={modalBtnQuiet}>
           Cancel
         </button>
-        <button type="button" onClick={confirm} disabled={busy} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+        <button type="button" onClick={confirm} disabled={busy} className={modalBtnDanger}>
           {busy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
           Archive
         </button>

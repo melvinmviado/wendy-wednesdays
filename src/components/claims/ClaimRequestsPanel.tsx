@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Check, Loader2, X } from 'lucide-react'
 import type { ClaimQueue } from '../../hooks/useClaimQueue'
-import { modalBtn, modalBtnDanger, modalBtnQuiet } from '../admin/ModalShell'
+import { modalBtnDanger, modalBtnPrimary, modalBtnQuiet } from '../admin/ModalShell'
 
 interface ClaimRequestsPanelProps {
   queue: ClaimQueue
@@ -54,7 +54,7 @@ export const ClaimRequestsPanel: React.FC<ClaimRequestsPanelProps> = ({ queue })
                   {r.message && <p className="mt-1 text-sm text-ink-soft [overflow-wrap:anywhere]">"{r.message}"</p>}
                   <p className="mt-1 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString()}</p>
                   <div className="mt-2 flex gap-2">
-                    <button type="button" disabled={busyId !== null} onClick={() => void approve(r.id)} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+                    <button type="button" disabled={busyId !== null} onClick={() => void approve(r.id)} className={modalBtnPrimary}>
                       {busyId === r.id ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" /> : <Check className="w-4 h-4" aria-hidden="true" />}
                       Approve{" "}<span className="sr-only">{who(r.requesterName)} for {r.playerName}</span>
                     </button>

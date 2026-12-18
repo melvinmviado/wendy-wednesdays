@@ -8,7 +8,7 @@ import {
   validateAvatarFile,
   validateDisplayName,
 } from '../../utils/profileValidation'
-import { ModalShell, modalBtn, modalBtnQuiet } from '../admin/ModalShell'
+import { ModalShell, modalBtnPrimary, modalBtnQuiet } from '../admin/ModalShell'
 import { LazyPhotoCropModal } from '../results/LazyPhotoCropModal'
 import { AuthField } from './AuthField'
 import { AvatarEditor } from './AvatarEditor'
@@ -98,7 +98,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({ onClose, onSignOut
           />
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-muted">{name.trim().length}/{DISPLAY_NAME_MAX}</span>
-            <button type="submit" disabled={nameBusy || unchanged} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+            <button type="submit" disabled={nameBusy || unchanged} className={modalBtnPrimary}>
               {nameBusy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
               <span>{nameBusy ? 'Saving…' : 'Save name'}</span>
             </button>

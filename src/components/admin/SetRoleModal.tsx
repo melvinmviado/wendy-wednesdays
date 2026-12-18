@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { PlayerScore } from '../../types/leaderboard'
 import { PLAYER_ROLES, type PlayerRole } from '../../types/roles'
-import { ModalShell, modalBtn, modalBtnQuiet } from './ModalShell'
+import { ModalShell, modalBtnPrimary, modalBtnQuiet } from './ModalShell'
 
 interface SetRoleModalProps {
   player: PlayerScore
@@ -62,7 +62,7 @@ export const SetRoleModal: React.FC<SetRoleModalProps> = ({ player, exists, savi
           <button type="button" onClick={onClose} disabled={saving} className={modalBtnQuiet}>
             Cancel
           </button>
-          <button type="submit" disabled={saving || !changed} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+          <button type="submit" disabled={saving || !changed} className={modalBtnPrimary}>
             {saving && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />}
             {saving ? 'Saving…' : 'Save'}
           </button>

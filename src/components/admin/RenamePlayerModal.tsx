@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import type { PlayerScore, Result } from '../../types/leaderboard'
 import { MAX_PLAYER_NAME_LENGTH, validatePlayerName } from '../../utils/playerName'
-import { ModalShell, modalBtn, modalBtnQuiet } from './ModalShell'
+import { ModalShell, modalBtnPrimary, modalBtnQuiet } from './ModalShell'
 
 interface RenamePlayerModalProps {
   player: PlayerScore
@@ -78,7 +78,7 @@ export const RenamePlayerModal: React.FC<RenamePlayerModalProps> = ({ player, ac
           <button type="button" onClick={onClose} disabled={saving} className={modalBtnQuiet}>
             Cancel
           </button>
-          <button type="submit" disabled={saving} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+          <button type="submit" disabled={saving} className={modalBtnPrimary}>
             {saving && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
             Save
           </button>

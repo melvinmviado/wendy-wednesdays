@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import type { PlayerScore } from '../../types/leaderboard'
 import { getPlayerScoreCount } from '../../data/players'
-import { ModalShell, modalBtn, modalBtnQuiet } from './ModalShell'
+import { ModalShell, modalBtnDanger, modalBtnQuiet } from './ModalShell'
 
 interface DeletePlayerDialogProps {
   player: PlayerScore
@@ -88,7 +88,7 @@ export const DeletePlayerDialog: React.FC<DeletePlayerDialogProps> = ({ player, 
           <button type="button" onClick={onClose} disabled={busy} className={modalBtnQuiet}>
             Cancel
           </button>
-          <button type="submit" disabled={!matches || busy} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
+          <button type="submit" disabled={!matches || busy} className={modalBtnDanger}>
             {busy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
             Delete permanently
           </button>

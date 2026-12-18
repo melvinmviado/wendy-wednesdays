@@ -1,21 +1,34 @@
-import React, { useId, useRef } from 'react'
+import React, { useId, useRef, type RefObject } from 'react'
 import { X } from 'lucide-react'
-import { useDialogBehavior } from '../../hooks/useDialogBehavior'
+import { useBackdropClose } from '@/hooks/useBackdropClose'
+import { useDialogBehavior } from '@/hooks/useDialogBehavior'
+import { buttonBase, buttonClass } from '@/components/ui/Button'
+import { IconButton } from '@/components/ui/IconButton'
 
 interface ModalShellProps {
   title: string
   onClose: () => void
   children: React.ReactNode
+  /** false for dialogs that hold typed input or a drag: only Escape, Close and their own buttons close them. */
+  closeOnBackdrop?: boolean
+  /** Focus target on close when the element focused on open has gone (e.g. a menu item). */
+  returnFocusRef?: RefObject<HTMLElement | null>
+  /** Focused on open instead of the panel (e.g. the primary action). */
+  initialFocusRef?: RefObject<HTMLElement | null>
 }
 
-/** Overlay + dialog panel with Escape, focus trap, scroll lock and focus restore (via useDialogBehavior). */
-export const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children }) => {
+/**
+ * Overlay + dialog panel with Escape, focus trap, scroll lock and focus restore (via useDialogBehavior).
+ * The title labels the dialog. A backdrop click closes it only when the press started and ended there.
+ */
+export const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children, closeOnBackdrop = true, returnFocusRef, initialFocusRef }) => {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  useDialogBehavior(true, panelRef, onClose)
+  useDialogBehavior(true, panelRef, onClose, { returnFocusRef, initialFocusRef })
+  const backdrop = useBackdropClose(onClose, closeOnBackdrop)
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ground/90" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ground/90" {...backdrop}>
       <div
         ref={panelRef}
         role="dialog"
@@ -25,14 +38,8 @@ export const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children
         onClick={(e) => e.stopPropagation()}
         className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-6 outline-none"
       >
-        <button
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute right-4 top-4 p-1.5 rounded-lg text-ink-soft hover:text-ink hover:bg-raised transition-colors cursor-pointer"
-        >
-          <X className="w-5 h-5" aria-hidden="true" />
-        </button>
-        <h2 id={titleId} className="pr-8 text-lg font-bold text-ink">
+        <IconButton label="Close" icon={X} onClick={onClose} className="absolute right-2.5 top-2.5" />
+        <h2 id={titleId} className="pr-10 text-lg font-bold text-ink">
           {title}
         </h2>
         {children}
@@ -41,7 +48,10 @@ export const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children
   )
 }
 
-export const modalBtn =
-  'inline-flex items-center justify-center gap-2 min-h-10 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
-export const modalBtnQuiet = `${modalBtn} border border-line bg-surface text-ink hover:bg-raised`
-export const modalBtnDanger = `${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`
+// Older call sites compose these strings. New code should import Button / buttonClass from @/components/ui/Button.
+/** Shape only (44 px): pair it with colours, or better, use one of the variants below. */
+export const modalBtn = `${buttonBase} min-h-11 px-4 text-sm`
+export const modalBtnPrimary = buttonClass({ variant: 'primary' })
+export const modalBtnQuiet = buttonClass({ variant: 'secondary' })
+/** Destructive actions only (delete, remove, archive, unlink, reject, unpublish, replace). */
+export const modalBtnDanger = buttonClass({ variant: 'danger' })
