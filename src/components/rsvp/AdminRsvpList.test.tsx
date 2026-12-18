@@ -44,6 +44,8 @@ describe('AdminRsvpList', () => {
     render(<AdminRsvpList players={players} api={api} />)
     await settle()
     expect(screen.getByText('Admin override: RSVPs are closed for players.')).toBeInTheDocument()
+    expect(screen.getByText(/^Closed to players\. You can still change the list/)).toBeInTheDocument()
+    expect(screen.queryByText('RSVPs closed')).toBeNull()
     expect(screen.getByRole('button', { name: /Add player/ })).toBeEnabled()
   })
 

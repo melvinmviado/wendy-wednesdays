@@ -13,6 +13,8 @@ import { rowId } from '@/components/leaderboard/LeaderboardRow'
 import { useConfirm } from '@/components/ui/useConfirm'
 import { useMyPlayer } from '@/hooks/useMyPlayer'
 import { useJumpToRow } from '@/hooks/useJumpToRow'
+import { useResumeClaim } from '@/hooks/useResumeClaim'
+import { clearClaimIntent, rememberClaimIntent } from '@/utils/claimIntent'
 import type { HolidayBreak } from '@/utils/pairNights'
 
 interface LeaderboardViewProps {
@@ -49,6 +51,12 @@ export function LeaderboardView(p: LeaderboardViewProps) {
   const clearSearch = useCallback(() => setSearchQuery(''), [])
   const jumpToMe = useJumpToRow(myPlayerId ? rowId(myPlayerId) : null, clearSearch)
   const shown = useMemo(() => filterRanked(p.players, searchQuery).length, [p.players, searchQuery])
+  // Back from "Sign in to claim this player": that player's sheet reopens with the claim form.
+  useResumeClaim(p.players, p.canClaim, setStatsPlayer)
+  const closeStats = () => {
+    clearClaimIntent() // seen (or dismissed): a later sign-in doesn't reopen it
+    setStatsPlayer(null)
+  }
 
   const resetDemo = async () => {
     const ok = await confirm({
@@ -103,13 +111,14 @@ export function LeaderboardView(p: LeaderboardViewProps) {
           <StandingsLegend />
           <PlayerStatsModal
             selected={statsPlayer}
-            onClose={() => setStatsPlayer(null)}
+            onClose={closeStats}
             onSelectWeek={p.onOpenWeek}
             showErrorDetails={p.isAdmin}
             renderExtra={(player) => <ClaimSection playerId={player.id} playerName={player.name} />}
             onSignIn={
               p.isConfigured && !p.canClaim
                 ? () => {
+                    if (statsPlayer) rememberClaimIntent({ playerId: statsPlayer.player.id, playerName: statsPlayer.player.name })
                     setStatsPlayer(null)
                     p.onSignIn()
                   }

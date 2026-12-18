@@ -137,7 +137,7 @@ export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
             onClick={onSignIn}
             className="min-h-11 border-t border-line bg-raised px-4 py-2.5 text-center text-sm text-ink-soft hover:text-ink transition-colors cursor-pointer pb-[max(0.625rem,env(safe-area-inset-bottom))]"
           >
-            Is this you? <span className="font-semibold underline underline-offset-2">Claim this player</span>
+            Is this you? <span className="font-semibold underline underline-offset-2">Sign in to claim this player</span>
           </button>
         )}
       </div>

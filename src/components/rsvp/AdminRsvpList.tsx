@@ -80,7 +80,7 @@ export const AdminRsvpList: React.FC<AdminRsvpListProps> = ({ players, pairNight
         <h2 id="rsvp-heading" className="text-lg font-bold text-ink">Next RSVP list</h2>
         {r.sessionDate && <p className="text-sm text-ink-soft">{formatSessionDate(r.sessionDate)} • {r.inCount}/{capacity} in</p>}
       </header>
-      <RsvpScheduleInfo sessionDate={r.sessionDate} now={r.now} settings={settings} />
+      <RsvpScheduleInfo sessionDate={r.sessionDate} now={r.now} settings={settings} admin />
       {pairNight ? (
         <p className="flex items-start gap-2 border-b border-line p-4 text-sm text-ink-soft">
           <Handshake className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
