@@ -34,7 +34,7 @@ describe('toAuthError', () => {
   it('returns friendly text and passes an AppAuthError through', () => {
     const e = toAuthError({ code: 'invalid_credentials', message: 'Invalid login credentials' })
     expect(e).toBeInstanceOf(AppAuthError)
-    expect(e.message).toBe('Incorrect email or password.')
+    expect(e.message).toMatch(/^Incorrect email or password. .*Email me a link instead/)
     expect(toAuthError(e)).toBe(e)
   })
 })

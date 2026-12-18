@@ -24,6 +24,7 @@ import { ClaimRequestsPanel } from './ClaimRequestsPanel'
 const empty = { linkedPlayer: null, latest: null }
 
 beforeEach(() => {
+  sessionStorage.clear()
   m.auth.user = { id: 'u1', is_anonymous: false }
   m.auth.isSignedIn = true
   m.auth.isConfigured = true
@@ -41,7 +42,26 @@ describe('ClaimSection', () => {
     m.fetchMyClaim.mockResolvedValue({ linkedPlayer: null, latest: { id: 'r', playerId: 'p1', playerName: 'Ada', status: 'pending', createdAt: 'x' } })
     await user.click(screen.getByRole('button', { name: 'Send request' }))
     expect(m.submitClaim).toHaveBeenCalledWith('p1', 'u1', 'court 2')
-    expect(await screen.findByText(/waiting for an admin/i)).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Request sent. An admin will review it.')
+    expect(screen.getByText(/Picked the wrong player\?/)).toBeInTheDocument()
+  })
+
+  it('reopens the claim form by itself after signing in to claim this player', async () => {
+    sessionStorage.setItem('wendy_claim_intent', JSON.stringify({ playerId: 'p1', playerName: 'Ada' }))
+    render(<ClaimSection playerId="p1" playerName="Ada" />)
+    expect(await screen.findByLabelText(/message for the admin/i)).toHaveFocus()
+    expect(sessionStorage.getItem('wendy_claim_intent')).toBeNull()
+  })
+
+  it('shows nothing while checking, and a counter for the message', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<ClaimSection playerId="p1" playerName="Ada" />)
+    expect(container).toBeEmptyDOMElement()
+    await user.click(await screen.findByRole('button', { name: 'This is me' }))
+    await user.type(screen.getByLabelText(/message for the admin/i), 'hi')
+    expect(screen.getByLabelText(/message for the admin/i)).toHaveAccessibleDescription('2/500')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'This is me' })).toHaveFocus()
   })
 
   it('shows the database refusal in plain words and stays open', async () => {

@@ -1,9 +1,13 @@
 export const DISPLAY_NAME_MAX = 60
 export const AVATAR_ACCEPT = 'image/jpeg,image/png,image/webp'
-export const AVATAR_INPUT_MAX_BYTES = 5 * 1024 * 1024 // what a user may pick, before cropping
+export const AVATAR_INPUT_MAX_BYTES = 5 * 1024 * 1024 // what may go into the cropper (after shrinking a big photo)
 export const AVATAR_UPLOAD_MAX_BYTES = 2 * 1024 * 1024 // the avatars bucket's own cap, checked after cropping
 // Largest avatar on screen is 80 px; 256 px covers 3x displays at a quarter of 512's bytes.
 export const AVATAR_OUTPUT_SIZE = 256
+
+/** Shown next to the photo buttons, before anything is picked. */
+export const AVATAR_HINT = 'JPEG, PNG or WebP, up to 5 MB. Bigger phone photos are shrunk on this device first.'
+export const AVATAR_TOO_LARGE = "That photo is over 5 MB and couldn't be shrunk here. Try a screenshot of it or a smaller copy."
 
 const ALLOWED_TYPES = AVATAR_ACCEPT.split(',')
 
@@ -15,11 +19,14 @@ export function validateDisplayName(value: string): string | null {
   return null
 }
 
+/** The picked file's type. Size is handled by preparing it (shrink if needed), then avatarFileTooLarge. */
+export function validateAvatarType(file: { type: string }): string | null {
+  return ALLOWED_TYPES.includes(file.type) ? null : 'Choose a JPEG, PNG or WebP image.'
+}
+
 /** Checks the file the user picked, before it is cropped. */
 export function validateAvatarFile(file: { type: string; size: number }): string | null {
-  if (!ALLOWED_TYPES.includes(file.type)) return 'Choose a JPEG, PNG or WebP image.'
-  if (file.size > AVATAR_INPUT_MAX_BYTES) return 'Image must be 5 MB or smaller.'
-  return null
+  return validateAvatarType(file) ?? (file.size > AVATAR_INPUT_MAX_BYTES ? AVATAR_TOO_LARGE : null)
 }
 
 /** Checks the cropped result against the bucket's limit. */

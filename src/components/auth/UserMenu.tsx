@@ -10,7 +10,7 @@ interface UserMenuProps {
 }
 
 const item =
-  'flex w-full items-center gap-2.5 min-h-10 px-3 rounded-lg text-sm text-ink hover:bg-raised focus:bg-raised outline-none transition-colors cursor-pointer text-left'
+  'flex w-full items-center gap-2.5 min-h-11 px-3 rounded-lg text-sm text-ink hover:bg-raised focus:bg-raised transition-colors cursor-pointer text-left'
 
 /** Avatar button that opens Profile / Admin dashboard (admins only) / Sign out. */
 export const UserMenu: React.FC<UserMenuProps> = ({ onProfile, onAdminDashboard, onSignOut }) => {
@@ -53,7 +53,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({ onProfile, onAdminDashboard,
     }
   }, [open])
 
+  // Focus goes back to the avatar button before the dialog opens, so the dialog returns it there
+  // when it closes (the menu item is gone by then).
   const choose = (action: () => void) => () => {
+    buttonRef.current?.focus()
     setOpen(false)
     action()
   }

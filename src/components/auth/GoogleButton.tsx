@@ -21,8 +21,8 @@ const GoogleLogo: React.FC = () => (
 export const GoogleButton: React.FC<{ submit: AuthSubmit }> = ({ submit }) => {
   const { signInWithGoogle } = useAuth()
   return (
-    <button type="button" disabled={submit.busy} onClick={() => submit.run(() => signInWithGoogle())} className={authBtnQuiet}>
-      {submit.busy ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" /> : <GoogleLogo />}
+    <button type="button" disabled={submit.busy} onClick={() => submit.run(() => signInWithGoogle(), 'google')} className={authBtnQuiet}>
+      {submit.running === 'google' ? <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" /> : <GoogleLogo />}
       <span>Continue with Google</span>
     </button>
   )

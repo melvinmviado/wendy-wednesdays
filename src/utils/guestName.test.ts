@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanGuestName, GUEST_NAME_MAX, validateGuestName } from './guestName'
+import { checkNewGuestName, cleanGuestName, GUEST_NAME_MAX, validateGuestName } from './guestName'
 
 const players = [{ id: 'p1', name: 'Wendy Mitchell' }]
 const guests = [{ id: 'g1', name: 'Jon Smith' }, { id: 'g2', name: 'Riley Park' }]
@@ -31,5 +31,23 @@ describe('validateGuestName', () => {
   })
   it('rejects another guest name, ignoring case and spacing', () => {
     expect(check(' riley  PARK ')).toMatch(/Another guest/)
+  })
+})
+
+describe('checkNewGuestName (mirrors set_rsvp: RV004, RV005)', () => {
+  it('accepts a fresh name and leaves duplicate guests to the server', () => {
+    expect(checkNewGuestName('Jordan', players)).toBeNull()
+    expect(checkNewGuestName('Jon Smith', players)).toBeNull()
+  })
+  it('refuses 1 or 41+ characters after cleaning, and control characters', () => {
+    expect(checkNewGuestName(' J ', players)?.message).toBe('Use 2 to 40 characters for your name.')
+    expect(checkNewGuestName('x'.repeat(41), players)?.message).toMatch(/2 to 40/)
+    expect(checkNewGuestName('Jo\u0007n', players)?.message).toMatch(/2 to 40/)
+  })
+  it('names the matching player so the picker can offer them', () => {
+    expect(checkNewGuestName(' wendy  MITCHELL', players)).toEqual({
+      message: 'That name is already a player. Did you mean Wendy Mitchell?',
+      player: players[0],
+    })
   })
 })

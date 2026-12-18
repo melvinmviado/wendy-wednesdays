@@ -1,17 +1,21 @@
-import React, { useEffect, useId, useMemo, useRef } from 'react'
-import { LayoutGrid, X } from 'lucide-react'
+import React, { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { Alert } from '@/components/ui/Alert'
+import { Button } from '@/components/ui/Button'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { useBackdropClose } from '@/hooks/useBackdropClose'
 import { useAdminRsvpPanel } from '../../hooks/useAdminRsvpPanel'
 import { useDialogBehavior } from '../../hooks/useDialogBehavior'
 import type { PlayerScore } from '../../types/leaderboard'
 import type { RsvpAdminActions, RsvpError, RsvpIdentity, RsvpRosterEntry } from '../../types/rsvp'
 import type { EventSettings } from '../../lib/eventSettings'
-import { formatSessionDate, type RsvpPhase } from '../../utils/rsvpSchedule'
+import type { RsvpPhase } from '../../utils/rsvpSchedule'
 import { AdminRowActions } from './AdminRowActions'
 import { Group } from './RsvpGroup'
 import { RsvpAdminTools } from './RsvpAdminTools'
 import { RsvpConfirmPanel } from './RsvpConfirmPanel'
 import { RsvpIdentityPicker } from './RsvpIdentityPicker'
 import { RsvpScheduleInfo } from './RsvpScheduleInfo'
+import { SHORT_SCREEN, WhosPlayingHeader } from './WhosPlayingHeader'
 
 interface WhosPlayingSheetProps {
   phase: RsvpPhase | null
@@ -23,6 +27,8 @@ interface WhosPlayingSheetProps {
   settings: EventSettings | null
   capacity: number
   inCount: number
+  /** How many are already waiting: the waitlist confirm says where you would land. */
+  waitlistCount?: number
   roster: RsvpRosterEntry[]
   players: PlayerScore[]
   identity: RsvpIdentity | null
@@ -35,24 +41,35 @@ interface WhosPlayingSheetProps {
   onConfirm: (identity?: RsvpIdentity) => void
   onCancelConfirm: () => void
   onForget: () => void
+  /** "Not X? Change name" in the confirm step: back to the picker, forgetting the remembered name. */
+  onChangeName?: () => void
+  /** Cancels your own spot from your row (the dock's Cancel, with its Undo toast). */
+  onCancelMine?: () => void
   onClose: () => void
   loading?: boolean
   error?: boolean
   /** Re-reads the roster; called on a short timer while the sheet is open. */
   onRefresh?: () => void
+  /** "Try again" after a failed load; the button shows busy until it settles. Falls back to onRefresh. */
+  onRetry?: () => Promise<void>
   /** Admins only: add or remove any player. Everyone else leaves this out. */
   admin?: RsvpAdminActions
+  /** Where focus goes on close when the button that opened the sheet is gone. */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 export const SHEET_POLL_MS = 10_000
+const WAITLIST_NOTE = 'If someone drops out, the first person here moves up automatically. Check back before Wednesday.'
 
 /** Who's Playing: the week's list in order, then the waitlist. Also where a first-time visitor says who they are. */
 export const WhosPlayingSheet: React.FC<WhosPlayingSheetProps> = (p) => {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
-  useDialogBehavior(true, panelRef, p.onClose)
+  useDialogBehavior(true, panelRef, p.onClose, { returnFocusRef: p.returnFocusRef })
+  const backdrop = useBackdropClose(p.onClose)
   const { onRefresh } = p
   const panel = useAdminRsvpPanel(p.admin)
+  const [retrying, setRetrying] = useState(false)
   useEffect(() => {
     if (!onRefresh) return
     onRefresh()
@@ -72,55 +89,49 @@ export const WhosPlayingSheet: React.FC<WhosPlayingSheetProps> = (p) => {
   const candidates = useMemo(() => p.players.filter((pl) => !takenIds.has(pl.id)), [p.players, takenIds])
   // An optimistic row has no real id yet, so it gets no controls.
   const removeFor = (e: RsvpRosterEntry) =>
-    !p.admin || e.rsvpId === 'pending' ? null : <AdminRowActions entry={e} roster={p.roster} players={p.players} panel={panel} busy={p.admin.busy} />
+    !p.admin || e.rsvpId === 'pending' ? null : <AdminRowActions entry={e} roster={p.roster} players={p.players} panel={panel} busy={p.admin.busy} capacity={p.capacity} />
   const isMine = (e: RsvpRosterEntry) =>
     !!p.identity && (p.identity.kind === 'player' ? e.playerId === p.identity.playerId : e.isGuest && e.name.toLowerCase() === p.identity.name.trim().toLowerCase())
   // Picking is only useful while changes are still possible
   const canPick = !p.identity && !p.identityLocked && (p.phase === 'open' || p.phase === 'full')
-  const spotsLeft = Math.max(0, p.capacity - p.inCount)
+  const picking = canPick && !p.confirm
   const empty = going.length + waitlist.length === 0
-  const live = p.phase === 'live'
+  const closedForPlayers = p.phase === 'locked' || p.phase === 'live'
+  const retry = async () => {
+    setRetrying(true)
+    await (p.onRetry ? p.onRetry() : Promise.resolve(p.onRefresh?.()))
+    setRetrying(false)
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ground/90 motion-safe:animate-backdrop-in sm:items-center sm:p-4" onClick={p.onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ground/90 motion-safe:animate-backdrop-in sm:items-center sm:p-4" {...backdrop}>
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        onClick={(e) => e.stopPropagation()}
         className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface outline-none motion-safe:animate-sheet-up sm:max-w-lg sm:rounded-2xl sm:motion-safe:animate-dialog-in"
       >
-        <header className="flex items-center gap-3 border-b border-line p-4">
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-lg font-black text-ink">{live ? "Tonight's Roster" : "Who's Playing"}</h2>
-            {p.sessionDate && (
-              <p className="text-sm text-ink-soft">{formatSessionDate(p.sessionDate)} • {p.inCount}/{p.capacity} in • <span className="font-semibold text-ink">{spotsLeft > 0 ? `${spotsLeft} spot${spotsLeft === 1 ? '' : 's'} left` : 'Full'}</span></p>
-            )}
-            {p.courtsHref && (
-              <a href={p.courtsHref} className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-ink underline underline-offset-2 hover:text-brand-hover">
-                <LayoutGrid className="h-4 w-4" aria-hidden="true" /> Courts are posted: see the courts
-              </a>
-            )}
-          </div>
-          <button type="button" onClick={p.onClose} aria-label="Close" className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-soft hover:bg-raised hover:text-ink">
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </header>
-        <RsvpScheduleInfo sessionDate={p.sessionDate} now={p.now} settings={p.settings} />
+        <WhosPlayingHeader titleId={titleId} live={p.phase === 'live'} sessionDate={p.sessionDate} inCount={p.inCount} capacity={p.capacity} courtsHref={p.courtsHref} onClose={p.onClose} />
+        {/* While picking a name on a short phone, the times give way to the list (they are in the dock too). */}
+        <div className={picking ? `${SHORT_SCREEN}:hidden` : undefined}>
+          <RsvpScheduleInfo sessionDate={p.sessionDate} now={p.now} settings={p.settings} admin={!!p.admin} />
+        </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain pb-[max(1rem,env(safe-area-inset-bottom))]">
-          {p.admin && <RsvpAdminTools panel={panel} candidates={candidates} busy={p.admin.busy} />}
+          {p.admin && <RsvpAdminTools panel={panel} candidates={candidates} busy={p.admin.busy} closedForPlayers={closedForPlayers} />}
           {p.confirm && (
             <RsvpConfirmPanel
               identity={p.confirm.identity}
               sessionDate={p.sessionDate}
+              waitlist={p.phase === 'full' ? { capacity: p.capacity, joinNumber: (p.waitlistCount ?? waitlist.length) + 1 } : null}
               busy={p.confirm.busy}
               error={p.confirm.error}
               onConfirm={() => p.onConfirm()}
               onCancel={p.onCancelConfirm}
               onUseSuggestion={p.onConfirm}
+              onChangeName={p.identityLocked ? undefined : p.onChangeName}
             />
           )}
           {/* Hidden, not unmounted, while confirming: Cancel brings back what was typed. */}
@@ -131,18 +142,20 @@ export const WhosPlayingSheet: React.FC<WhosPlayingSheetProps> = (p) => {
           )}
           <div className="flex flex-col gap-4 p-4">
             {p.loading && empty ? (
-              <p role="status" className="py-8 text-center text-muted">Loading the list…</p>
+              <LoadingState label="Loading the list…" boxed />
             ) : p.error && empty ? (
-              <div role="alert" className="flex flex-col items-center gap-2 py-8 text-center text-muted">
-                <p>Couldn't load the list.</p>
-                <button type="button" onClick={p.onRefresh} className="min-h-11 cursor-pointer rounded-lg border border-line px-4 font-semibold text-ink hover:bg-raised">Try again</button>
-              </div>
+              <Alert tone="error" title="Couldn't load the list.">
+                <p>Check your connection, then try again.</p>
+                <Button busy={retrying} onClick={() => void retry()} className="mt-2">
+                  {retrying ? 'Trying…' : 'Try again'}
+                </Button>
+              </Alert>
             ) : empty ? (
               <p className="py-8 text-center text-muted">Nobody's in yet. Be the first.</p>
             ) : (
               <>
-                <Group title="In" people={going} isMine={isMine} action={removeFor} />
-                <Group title="Waitlist" people={waitlist} isMine={isMine} offset={0} action={removeFor} />
+                <Group title="Going" people={going} isMine={isMine} action={removeFor} onCancelMine={p.onCancelMine} />
+                <Group title="Waitlist" people={waitlist} isMine={isMine} action={removeFor} note={WAITLIST_NOTE} onCancelMine={p.onCancelMine} />
               </>
             )}
             {p.identity && !p.identityLocked && (

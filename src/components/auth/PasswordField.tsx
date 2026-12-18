@@ -23,7 +23,7 @@ export const PasswordField: React.FC<PasswordFieldProps> = ({ label = 'Password'
           disabled={disabled}
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
-          className="p-2 rounded-md text-ink-soft hover:text-ink hover:bg-raised transition-colors cursor-pointer disabled:opacity-50"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md text-ink-soft hover:text-ink hover:bg-raised transition-colors cursor-pointer disabled:opacity-50"
         >
           {visible ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
         </button>
