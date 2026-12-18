@@ -45,6 +45,30 @@ export function mostRecentWednesday(now: Date, timeZone: string = SESSION_TIME_Z
   return date.toISOString().slice(0, 10)
 }
 
+/**
+ * What the "Played on" field starts with. `known` = the recorded weeks loaded without error.
+ * A stored date is kept, a recorded week with no date stays blank, a week with nothing stored gets
+ * the latest Wednesday, and while it isn't known yet the field is blank (never a guess).
+ */
+export function defaultPlayedOn(rec: RecordedWeek | undefined, known: boolean, now: Date): string {
+  if (!known) return ''
+  if (rec?.playedOn) return rec.playedOn
+  if (rec?.count) return ''
+  return mostRecentWednesday(now)
+}
+
+/**
+ * Whether a save writes the "Played on" date. An admin edit is written when it differs from what
+ * is stored. An untouched default is written only for a week known to have no stored date, so a
+ * recorded week's date is never replaced by a guess.
+ */
+export function shouldWritePlayedOn(args: { playedOn: string; touched: boolean; known: boolean; rec: RecordedWeek | undefined }): boolean {
+  const { playedOn, touched, known, rec } = args
+  if (!playedOn) return false
+  if (touched) return playedOn !== rec?.playedOn
+  return known && !rec?.playedOn
+}
+
 /** "Dec 16" for a "YYYY-MM-DD" date, or '' when it isn't one. */
 export function formatPlayedOn(date: string | null | undefined): string {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return ''

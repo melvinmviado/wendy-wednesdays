@@ -37,6 +37,8 @@ describe('AdminRsvpList', () => {
     await settle()
     expect(screen.getByText(/is a Fixed Pairing Night: add teams in Fixed Pairing teams above/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Add player/ })).not.toBeInTheDocument()
+    // The outcome regions stay, so a failed removal of a stray row is still reported (RV-E-06)
+    expect(screen.getByText(/is a Fixed Pairing Night/).closest('div')!.querySelector('[role="alert"]')).not.toBeNull()
   })
 
   it('labels the tools as an admin override after the cutoff', async () => {

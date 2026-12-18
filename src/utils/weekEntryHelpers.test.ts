@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildEmptyCourt, seatPlayer } from './weeklyEntry'
 import {
+  defaultPlayedOn,
   formatPlayedOn,
   getSaveQuestion,
   mostRecentWednesday,
@@ -8,6 +9,7 @@ import {
   pickDefaultWeek,
   placementsKey,
   seatLabel,
+  shouldWritePlayedOn,
   sortByName,
   swapCourtTeams,
   type RecordedWeeks,
@@ -37,6 +39,30 @@ describe('mostRecentWednesday', () => {
   })
   it('uses the Toronto date, not UTC: 11 PM Tuesday in Toronto is already Wednesday in UTC', () => {
     expect(mostRecentWednesday(new Date('2026-12-16T04:00:00Z'))).toBe('2026-12-09')
+  })
+})
+
+describe('played on (RV-E-01)', () => {
+  const NOW = new Date('2026-12-17T15:00:00Z')
+  const stored = { count: 4, playedOn: '2026-10-28' }
+  it('keeps a stored date, leaves a recorded week without one blank, and fills a new week', () => {
+    expect(defaultPlayedOn(stored, true, NOW)).toBe('2026-10-28')
+    expect(defaultPlayedOn({ count: 4, playedOn: null }, true, NOW)).toBe('')
+    expect(defaultPlayedOn(undefined, true, NOW)).toBe('2026-12-16')
+  })
+  it('is blank while the recorded weeks are unknown (still loading or failed)', () => {
+    expect(defaultPlayedOn(undefined, false, NOW)).toBe('')
+    expect(defaultPlayedOn(stored, false, NOW)).toBe('')
+  })
+  it('never writes an untouched value over a stored date, or when nothing is known', () => {
+    expect(shouldWritePlayedOn({ playedOn: '2026-12-16', touched: false, known: true, rec: stored })).toBe(false)
+    expect(shouldWritePlayedOn({ playedOn: '2026-12-16', touched: false, known: false, rec: undefined })).toBe(false)
+    expect(shouldWritePlayedOn({ playedOn: '2026-12-16', touched: false, known: true, rec: undefined })).toBe(true)
+  })
+  it('writes an admin edit only when it differs from what is stored', () => {
+    expect(shouldWritePlayedOn({ playedOn: '2026-12-16', touched: true, known: true, rec: stored })).toBe(true)
+    expect(shouldWritePlayedOn({ playedOn: '2026-10-28', touched: true, known: true, rec: stored })).toBe(false)
+    expect(shouldWritePlayedOn({ playedOn: '', touched: true, known: true, rec: stored })).toBe(false)
   })
 })
 

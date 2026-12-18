@@ -32,6 +32,8 @@ export function useEntryActions({ board, roster, selectedWeek, confirm, toast, o
   const [quickAdding, setQuickAdding] = useState(false)
   const [quickAddStatus, setQuickAddStatus] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Bumped whenever a week (re)loads: an Undo from before that belongs to another board
+  const loadEpochRef = useRef(0)
   useEffect(() => () => {
     if (timerRef.current) clearTimeout(timerRef.current)
   }, [])
@@ -68,15 +70,28 @@ export function useEntryActions({ board, roster, selectedWeek, confirm, toast, o
     }
   }
 
-  const resetQuickAdd = useCallback(() => setQuickAddStatus(null), [])
+  /** A week load is starting: clears the quick-add note and retires older Remove undos. */
+  const resetQuickAdd = useCallback(() => {
+    loadEpochRef.current += 1
+    setQuickAddStatus(null)
+  }, [])
 
   const handleRemoveFromSlot = (slotId: string) => {
     const r = board.removeFromSlot(slotId)
     if (!r) return
     setAnnouncement(`${r.playerName} removed from Court ${r.courtNumber}`)
+    const epoch = loadEpochRef.current
     toast?.('success', `${r.playerName} removed from Court ${r.courtNumber}.`, {
       durationMs: REMOVE_UNDO_MS,
-      action: { label: 'Undo', onClick: () => board.undoRemove(r) },
+      action: {
+        label: 'Undo',
+        expiresAt: null, // a local edit: no deadline, hover or focus keeps the toast
+        // Another week (or a reload) is on screen now: seating the player there would be wrong
+        onClick: () => {
+          if (epoch !== loadEpochRef.current) return false
+          board.undoRemove(r)
+        },
+      },
     })
   }
 

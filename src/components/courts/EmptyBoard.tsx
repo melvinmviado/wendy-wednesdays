@@ -46,6 +46,7 @@ export function EmptyBoard({ sessionDate, timeZone, lockAt, now, toast, onGenera
           autoPublish={s.snapshot.settings?.autoPublish ?? false}
           lockAt={lockAt}
           now={now}
+          sessionDate={sessionDate}
           timeZone={timeZone}
           databaseReady={databaseReady}
           generate={generate}

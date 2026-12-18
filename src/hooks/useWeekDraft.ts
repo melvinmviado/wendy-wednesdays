@@ -14,10 +14,16 @@ interface UseWeekDraftArgs {
 /**
  * Keeps the active week's unsaved seating in localStorage while it differs from what was loaded,
  * offers it back when the week is opened again, and warns before the page unloads while dirty.
- * While an offer is open nothing is written, so the stored draft survives until the admin chooses.
+ * While an offer is open and the board is untouched nothing is written, so the stored draft
+ * survives until the admin chooses. Editing the board instead declines the offer: the new seating
+ * then replaces the old draft, so tonight's entry is never left unprotected.
  */
 export function useWeekDraft({ week, ready, courts, isDirty }: UseWeekDraftArgs) {
   const [offer, setOffer] = useState<WeekDraft | null>(null)
+
+  useEffect(() => {
+    if (offer && isDirty) setOffer(null)
+  }, [offer, isDirty])
 
   useEffect(() => {
     if (!ready || offer) return

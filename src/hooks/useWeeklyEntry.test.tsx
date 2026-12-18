@@ -54,11 +54,11 @@ function deferred<T>() {
 }
 
 let confirm: ReturnType<typeof vi.fn<(o: ConfirmOptions) => Promise<boolean>>>
-const setup = (toast?: ToastApi['push']) => {
+const setup = (toast?: ToastApi['push'], initialWeek: number | null = null) => {
   const onLeaderboardUpdated = vi.fn()
   const onAddNewPlayerToRoster = vi.fn()
   const hook = renderHook(() =>
-    useWeeklyEntry({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster, confirm, toast, now: () => NOW }),
+    useWeeklyEntry({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster, confirm, toast, now: () => NOW, initialWeek }),
   )
   return { ...hook, onLeaderboardUpdated, onAddNewPlayerToRoster }
 }
@@ -256,6 +256,36 @@ describe('useWeeklyEntry', () => {
       expect(readDraft(1)).toBeNull()
     })
 
+    it('a save hides an open offer, so Restore cannot bring back the superseded draft (RV-E-02)', async () => {
+      const first = setup()
+      await loaded(first.result, 4)
+      act(() => first.result.current.handleBenchPlayerTap(roster[4]))
+      await waitFor(() => expect(readDraft(1)).not.toBeNull())
+      first.unmount()
+
+      const { result } = setup()
+      await waitFor(() => expect(result.current.draftOffer).not.toBeNull())
+      await act(() => result.current.handleSaveWeek()) // saved as loaded, offer ignored
+      expect(db.upserts).toHaveLength(1)
+      expect(result.current.draftOffer).toBeNull()
+      expect(readDraft(1)).toBeNull()
+    })
+
+    it('editing while the offer is open declines it and stores the new seating (RV-E-03)', async () => {
+      const first = setup()
+      await loaded(first.result, 4)
+      act(() => first.result.current.handleBenchPlayerTap(roster[4]))
+      await waitFor(() => expect(readDraft(1)).not.toBeNull())
+      first.unmount()
+
+      const { result } = setup()
+      await waitFor(() => expect(result.current.draftOffer).not.toBeNull())
+      act(() => result.current.handleBenchPlayerTap(roster[5]))
+      await waitFor(() => expect(result.current.draftOffer).toBeNull())
+      await waitFor(() => expect(readDraft(1)?.courts[1].slots[0].playerId).toBe('p6'))
+      expect(result.current.hasStoredDraft()).toBe(true)
+    })
+
     it('a draft equal to the saved seating is dropped without asking', async () => {
       const first = setup()
       await loaded(first.result, 4)
@@ -320,6 +350,33 @@ describe('useWeeklyEntry', () => {
       expect(db.metaWrites).toEqual([{ week: 2, fields: { playedOn: '2026-12-16' } }])
     })
 
+    it('a ?week= link whose rows land before the recorded weeks keeps the stored date (RV-E-01)', async () => {
+      const slow = deferred<Recorded[]>()
+      db.recorded = () => slow.promise
+      const { result } = setup(undefined, 1)
+      await loaded(result, 4)
+      expect(result.current.playedOn).toBe('') // unknown yet: no guess
+      await act(async () => slow.resolve([{ weekNumber: 1, attendeeCount: 4, playedOn: '2026-10-28' }]))
+      await waitFor(() => expect(result.current.playedOn).toBe('2026-10-28'))
+      await act(() => result.current.handleSaveWeek())
+      expect(db.upserts).toHaveLength(1)
+      expect(db.metaWrites).toEqual([])
+    })
+
+    it('when the recorded check fails, a save writes no date unless the admin set one (RV-E-01)', async () => {
+      db.recorded = () => Promise.reject(new Error('offline'))
+      const { result } = setup()
+      await waitFor(() => expect(result.current.recordedFailed).toBe(true))
+      await loaded(result, 4)
+      expect(result.current.playedOn).toBe('')
+      await act(() => result.current.handleSaveWeek())
+      expect(db.metaWrites).toEqual([])
+
+      act(() => result.current.setPlayedOn('2026-10-28'))
+      await act(() => result.current.handleSaveWeek())
+      expect(db.metaWrites).toEqual([{ week: 1, fields: { playedOn: '2026-10-28' } }])
+    })
+
     it('keeps a recorded week\'s date and writes nothing when it is unchanged', async () => {
       db.recorded = () => Promise.resolve([{ weekNumber: 1, attendeeCount: 4, playedOn: '2026-12-09' }])
       const { result } = setup()
@@ -344,6 +401,20 @@ describe('useWeeklyEntry', () => {
     act(() => action.onClick())
     expect(result.current.courts[0].slots[1].playerId).toBe(slot.playerId)
     expect(result.current.isDirty).toBe(false)
+  })
+
+  it('a Remove Undo from another week is too late and seats nobody (RV-E-05)', async () => {
+    const toast = vi.fn<ToastApi['push']>(() => 1)
+    const { result } = setup(toast)
+    await loaded(result, 4)
+    act(() => result.current.handleRemoveFromSlot(result.current.courts[0].slots[1].slotId))
+    const action = toast.mock.calls[0][2]!.action!
+    await act(() => result.current.selectWeek(2)) // confirm says discard
+    await loaded(result, 0)
+    let out: unknown
+    act(() => { out = action.onClick() })
+    expect(out).toBe(false)
+    expect(result.current.attendedCount).toBe(0)
   })
 
   it('Reset and Select All ask first; Reset names the week', async () => {

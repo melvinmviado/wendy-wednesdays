@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, Shuffle } from 'lucide-react'
-import { formatEventDateTime } from '@/lib/datetime'
+import { formatEventDateTime, localDateInZone } from '@/lib/datetime'
+import { SESSION_TIME_ZONE } from '@/utils/rsvpSchedule'
 import type { BoardMeta, CourtResult, GenerateSummary } from '@/lib/courtSettings'
 import type { ToastOptions } from '@/hooks/useToasts'
 import { Button, buttonClass } from '@/components/ui/Button'
@@ -26,6 +27,8 @@ interface GenerateBoardSectionProps {
    * a board exists, and as the action on the success toast. Left out on the courts page itself.
    */
   review?: { to: string; open: () => void }
+  /** The run's date ("YYYY-MM-DD"). Once that day is over in Toronto, Generate is off: it is for a coming run. */
+  sessionDate?: string
 }
 
 /** Board status for the run, and "Generate now" (with a confirm when a board already exists). */
@@ -35,9 +38,12 @@ export const GenerateBoardSection: React.FC<GenerateBoardSectionProps> = (p) => 
   const exists = !!p.meta && p.meta.state !== 'none'
   const when = (iso: string | null) => (iso ? formatEventDateTime(iso, p.timeZone) : '')
 
-  const blocked = !p.databaseReady
-    ? 'Generating needs the database. Connect Supabase to try it.'
-    : !p.hasRange
+  const ended = !!p.sessionDate && localDateInZone(p.now, SESSION_TIME_ZONE) > p.sessionDate
+  const blocked = ended
+    ? 'This run is over. Boards are only generated for a coming run.'
+    : !p.databaseReady
+      ? 'Generating needs the database. Connect Supabase to try it.'
+      : !p.hasRange
       ? 'Save the court numbers first.'
       : p.now < p.lockAt
         ? `RSVPs close ${when(p.lockAt.toISOString())}. The board is generated automatically within a few minutes after that, or you can generate it here then.`

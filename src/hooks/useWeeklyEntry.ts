@@ -7,14 +7,15 @@ import type { ToastApi } from './useToasts'
 import { loadWeekPlacements, saveWeekScores } from '../data/weekEntry'
 import { saveWeekMeta } from '../data/weeklyResults'
 import { isSupabaseConfigured } from '../lib/supabase'
-import { clearDraft } from '../utils/weekDraft'
+import { clearDraft, readDraft } from '../utils/weekDraft'
 import {
+  defaultPlayedOn,
   getSaveQuestion,
-  mostRecentWednesday,
   nextSeatTarget,
   pickDefaultWeek,
   placementKey,
   placementsKey,
+  shouldWritePlayedOn,
   sortByName,
   type SaveQuestion,
 } from '../utils/weekEntryHelpers'
@@ -78,7 +79,9 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
   const [weekReady, setWeekReady] = useState(false)
   const [loadedWeek, setLoadedWeek] = useState<number | null>(null)
   const [searchFilter, setSearchFilter] = useState('')
-  const [playedOn, setPlayedOn] = useState('')
+  const [playedOn, setPlayedOnState] = useState('')
+  // The admin edited "Played on" for the loaded week: only then may a save replace a stored date
+  const playedOnTouchedRef = useRef(false)
 
   const [saving, setSaving] = useState(false)
   const [loadingWeek, setLoadingWeek] = useState(true)
@@ -98,10 +101,14 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
   // wipe unsaved seating.
   const rosterRef = useRef(roster)
   const recordedRef = useRef(recorded.weeks)
+  // The recorded weeks loaded without error, so a missing entry really means "nothing stored"
+  const recordedKnown = recorded.loaded && !recorded.failed
+  const recordedKnownRef = useRef(recordedKnown)
   useEffect(() => {
     rosterRef.current = roster
     recordedRef.current = recorded.weeks
-  }, [roster, recorded.weeks])
+    recordedKnownRef.current = recordedKnown
+  }, [roster, recorded.weeks, recordedKnown])
   const nowRef = useRef(now)
   nowRef.current = now
   // Players with an attended row for the active week as last loaded/saved. Lets save mark
@@ -155,9 +162,9 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
       setSavedKey(placementKey(loaded))
       setLegacyPlacedCount(unseatedCount)
       setLoadedWeek(week)
-      // A recorded week keeps its date (blank if it never had one); a new week defaults to the latest Wednesday
-      const rec = recordedRef.current.get(week)
-      setPlayedOn(rec?.count ? rec.playedOn ?? '' : rec?.playedOn ?? mostRecentWednesday(nowRef.current()))
+      // A recorded week keeps its date; the effect below fills it in if the recorded weeks arrive later
+      playedOnTouchedRef.current = false
+      setPlayedOnState(defaultPlayedOn(recordedRef.current.get(week), recordedKnownRef.current, nowRef.current()))
       checkDraft(week, loaded)
     } catch (err: unknown) {
       if (seq !== loadSeqRef.current) return
@@ -173,6 +180,18 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
       if (seq === loadSeqRef.current) setLoadingWeek(false)
     }
   }, [replaceCourts, checkDraft, hideDraft, resetQuickAdd])
+
+  // The recorded weeks can land after the week's rows (?week=N, an early pill tap) or fail: keep the
+  // untouched field in step with what is known, so it never shows a guess for a recorded week.
+  useEffect(() => {
+    if (loadedWeek === null || loadedWeek !== selectedWeek || playedOnTouchedRef.current) return
+    setPlayedOnState(defaultPlayedOn(recorded.weeks.get(loadedWeek), recordedKnown, nowRef.current()))
+  }, [loadedWeek, selectedWeek, recorded.weeks, recordedKnown])
+
+  const setPlayedOn = (value: string) => {
+    playedOnTouchedRef.current = true
+    setPlayedOnState(value)
+  }
 
   // Reload only when the active week changes
   useEffect(() => {
@@ -270,16 +289,20 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
         )
         setSavedKey(placementKey(courtsToSave))
         clearDraft(week)
+        hideDraft() // an older draft's offer is superseded by this save
       }
 
       // The date goes through the existing weeks upsert, which only touches the columns it is given
       let dateNote = ''
       const rec = recordedRef.current.get(week)
-      if (isSupabaseConfigured && playedOn && attended.length > 0 && playedOn !== rec?.playedOn) {
+      const touched = playedOnTouchedRef.current
+      if (isSupabaseConfigured && attended.length > 0 && shouldWritePlayedOn({ playedOn, touched, known: recordedKnownRef.current, rec })) {
         try {
           await saveWeekMeta(week, { playedOn })
         } catch (err: unknown) {
           dateNote = ` The date couldn't be saved (${errText(err, 'unknown error')}).`
+          // Keep the value on screen (and send it again next save) rather than resetting it to what is stored
+          if (loadSeq === loadSeqRef.current) playedOnTouchedRef.current = true
         }
       }
 
@@ -336,6 +359,11 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
     loadFailed,
     retryLoad: () => loadWeekData(selectedWeek),
     isDirty,
+    /** This device holds a copy of the seating on screen, so leaving now loses nothing. */
+    hasStoredDraft: () => {
+      const d = readDraft(selectedWeek)
+      return d !== null && placementKey(d.courts) === placementKey(courts)
+    },
     errorMsg,
     staleWeek,
     reloadWeek,

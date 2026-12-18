@@ -49,12 +49,16 @@ export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
     else await handleSaveWeek()
   }
 
-  // Leaving keeps the draft on this device, so the question is about leaving, not losing it
+  // Leaving keeps the draft on this device when it could be stored; the copy says which it is
   const leave = async (go: () => void) => {
     if (w.isDirty) {
+      const kept = w.hasStoredDraft()
       const ok = await confirm({
         title: `Leave Week ${selectedWeek} without saving?`,
-        body: `Nothing has been saved yet. This device keeps your seating, and opening Week ${selectedWeek} again offers to restore it.`,
+        body: kept
+          ? `Nothing has been saved yet. This device keeps your seating, and opening Week ${selectedWeek} again offers to restore it.`
+          : `Nothing has been saved yet, and this device couldn't keep a copy. Your seating is lost if you leave.`,
+        tone: kept ? 'primary' : 'danger',
         confirmLabel: 'Leave without saving',
         cancelLabel: 'Stay',
       })

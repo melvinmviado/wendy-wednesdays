@@ -65,11 +65,11 @@ export function usePairNights(api: PairApi = pairApi, refreshMs: number = PAIR_N
     return () => window.removeEventListener(PAIR_NIGHTS_CHANGED, onChanged)
   }, [refresh])
 
+  // The clock keeps ticking even when pair nights are unavailable: Setup and Courts read `now` from here
   useEffect(() => {
-    if (unavailable) return
     const step = () => {
       setTick(Date.now())
-      if (document.visibilityState === 'visible') void refresh()
+      if (!unavailable && document.visibilityState === 'visible') void refresh()
     }
     const id = setInterval(step, refreshMs)
     const onVisible = () => {

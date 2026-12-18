@@ -84,6 +84,7 @@ describe('WeeklyEntryScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Seat Ana' }))
     await user.click(screen.getByRole('button', { name: 'Admin dashboard' }))
     const dialog = await screen.findByRole('dialog', { name: 'Leave Week 2 without saving?' })
+    expect(dialog).toHaveTextContent('This device keeps your seating') // true: the draft is stored
     await user.click(within(dialog).getByRole('button', { name: 'Stay' }))
     expect(onBack).not.toHaveBeenCalled()
 

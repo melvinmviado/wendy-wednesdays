@@ -44,9 +44,14 @@ export function AdminAddPairTeamForm({ players, teams, full, busy, adding = fals
     advance.current = null
   }, [p1, p2])
 
+  // The picks as they are now, read after the add resolves (the admin may have moved on meanwhile)
+  const picks = useRef({ p1, p2 })
+  picks.current = { p1, p2 }
   const add = async () => {
     if (!canAdd) return
-    if (await onAdd(p1, p2)) {
+    const sent = { p1, p2 }
+    // Fresh pickers only if they still hold the team that was sent, so picks made meanwhile stay
+    if ((await onAdd(sent.p1, sent.p2)) && picks.current.p1 === sent.p1 && picks.current.p2 === sent.p2) {
       setP1('')
       setP2('')
       setRound((n) => n + 1)

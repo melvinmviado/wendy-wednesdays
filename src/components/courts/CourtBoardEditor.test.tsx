@@ -250,4 +250,10 @@ describe('CourtBoardEditor', () => {
     expect(screen.getByRole('link', { name: 'Event setup' })).toHaveAttribute('href', '/admin/setup')
     expect(await screen.findByRole('button', { name: 'Generate now' })).toBeInTheDocument()
   })
+
+  it('does not offer Generate now for a run that is over (RV-E-04)', async () => {
+    setup(null) // Nov 25 2026, long past
+    expect(await screen.findByRole('button', { name: 'Generate now' })).toBeDisabled()
+    expect(screen.getByText(/This run is over/)).toBeInTheDocument()
+  })
 })

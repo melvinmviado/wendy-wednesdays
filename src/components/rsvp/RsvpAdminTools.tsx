@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, ShieldAlert, UserPlus } from 'lucide-react'
+import { ShieldAlert, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import type { useAdminRsvpPanel } from '../../hooks/useAdminRsvpPanel'
 import type { PlayerScore } from '../../types/leaderboard'
 import { AdminAddGuestForm } from './AdminAddGuestForm'
 import { AdminAddPlayerPicker } from './AdminAddPlayerPicker'
+import { RsvpAdminNotice } from './RsvpAdminNotice'
 
 interface RsvpAdminToolsProps {
   panel: ReturnType<typeof useAdminRsvpPanel>
@@ -68,18 +69,7 @@ export const RsvpAdminTools: React.FC<RsvpAdminToolsProps> = ({ panel, candidate
           </Button>
         </div>
       )}
-      {/* Both live regions stay mounted so a message is announced when it appears. */}
-      <p role="status" aria-live="polite" className={notice?.kind === 'success' ? 'flex items-center gap-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]' : 'sr-only'}>
-        {notice?.kind === 'success' && (
-          <>
-            <Check className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
-            {notice.text}
-          </>
-        )}
-      </p>
-      <div role="alert" className={notice?.kind === 'error' ? 'text-sm text-brand-hover [overflow-wrap:anywhere]' : 'sr-only'}>
-        {notice?.kind === 'error' && notice.text}
-      </div>
+      <RsvpAdminNotice notice={notice} />
     </section>
   )
 }
