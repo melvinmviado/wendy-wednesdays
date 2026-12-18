@@ -80,8 +80,9 @@ describe('FixedPairingView', () => {
   it('registers a team, shows it as yours, and withdraws it', async () => {
     render(<Harness />)
     await flush()
-    expect(screen.getByText('0 / 3 teams')).toBeInTheDocument()
-    expect(screen.getByText('No teams yet. Be the first to register.')).toBeInTheDocument()
+    expect(screen.getByText('0 / 3')).toBeInTheDocument()
+    expect(screen.getByText('No teams yet. Teams are added by the organizers from the group chat.')).toBeInTheDocument()
+    expect(screen.getByText('3 team spots left')).toBeInTheDocument()
 
     const form = screen.getByRole('form', { name: 'Register a team' })
     const register = within(form).getByRole('button', { name: 'Register team' })
@@ -94,14 +95,14 @@ describe('FixedPairingView', () => {
     const card = screen.getByRole('region', { name: 'Your team' })
     expect(within(card).getByText('Player 1 & Player 2')).toBeInTheDocument()
     expect(within(card).getByText('2 spots confirmed')).toBeInTheDocument()
-    expect(screen.getByText('1 / 3 teams')).toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Registered teams' })).getByText('You')).toBeInTheDocument()
 
     await click(within(card).getByRole('button', { name: 'Withdraw team' }))
     await click(within(screen.getByRole('dialog', { name: 'Withdraw your team?' })).getByRole('button', { name: 'Withdraw team' }))
     await flush()
     expect(screen.queryByRole('region', { name: 'Your team' })).not.toBeInTheDocument()
-    expect(screen.getByText('0 / 3 teams')).toBeInTheDocument()
+    expect(screen.getByText('0 / 3')).toBeInTheDocument()
   })
 
   it('withdraw waits behind an Undo toast: Undo keeps the team, otherwise it goes after the window', async () => {
@@ -151,7 +152,41 @@ describe('FixedPairingView', () => {
     await click(within(toggle).getByRole('tab', { name: 'Wed, Dec 30' }))
     await flush()
     expect(screen.getByText('Player 5 & Player 6')).toBeInTheDocument()
-    expect(screen.getByText('1 / 3 teams')).toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
+  })
+
+  it('names the selected night in the steps, and shows them while the teams load', async () => {
+    const api = createDemoPairApi({ players: () => players, nights: nightsFor(), persist: false })
+    let release!: () => void
+    const slow = { ...api, getRoster: (d: string, me?: string | null) => new Promise<Awaited<ReturnType<typeof api.getRoster>>>((ok) => { release = () => void api.getRoster(d, me).then(ok) }) }
+    render(
+      <DemoAuthProvider>
+        <FixedPairingView nights={nightsFor()} now={new Date()} players={players} onSignIn={() => {}} onOpenLeaderboard={() => {}} api={slow} />
+      </DemoAuthProvider>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('Loading teams…')
+    expect(screen.getByRole('region', { name: 'How to register a team' })).toHaveTextContent('votes in the poll for Wed, Dec 23 in the group chat')
+    await act(async () => { release(); await vi.advanceTimersByTimeAsync(0) })
+    expect(screen.queryByText('Loading teams…')).not.toBeInTheDocument()
+  })
+
+  it('the night pills are tabs: arrow keys, Home and End move between nights', async () => {
+    render(<Harness />)
+    await flush()
+    const first = screen.getByRole('tab', { name: 'Wed, Dec 23' })
+    const second = screen.getByRole('tab', { name: 'Wed, Dec 30' })
+    expect(first).toHaveAttribute('tabindex', '0')
+    expect(second).toHaveAttribute('tabindex', '-1')
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', first.id)
+    first.focus()
+    await act(async () => { fireEvent.keyDown(first, { key: 'ArrowRight' }) })
+    await flush()
+    expect(second).toHaveAttribute('aria-selected', 'true')
+    expect(second).toHaveFocus()
+    await act(async () => { fireEvent.keyDown(second, { key: 'Home' }) })
+    expect(first).toHaveAttribute('aria-selected', 'true')
+    await act(async () => { fireEvent.keyDown(first, { key: 'End' }) })
+    expect(second).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows times in Toronto, and closes registration on Tuesday 8 PM', async () => {
@@ -276,7 +311,7 @@ describe('LeaderboardView banner', () => {
     const { rerender } = render(view({ dates: ['2026-12-23', '2026-12-30'], resumesOn: '2027-01-06', allFixedPairs: true }))
     fireEvent.click(screen.getByRole('button', { name: 'Register a team' }))
     const dialog = screen.getByRole('dialog', { name: 'How to register a team' })
-    expect(dialog).toHaveTextContent("Only one player per team votes in this week's poll in the group chat.")
+    expect(dialog).toHaveTextContent("Pick a partner. Then only one of you votes in that night's poll in the group chat.")
     expect(dialog).toHaveTextContent("You don't need an account or to claim your name here.")
     fireEvent.click(within(dialog).getByRole('button', { name: 'Got it' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

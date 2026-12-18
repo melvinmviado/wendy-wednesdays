@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { PublicSeat } from '@/lib/publicCourtBoard'
-import { boardAsText, filterView, findMine, groupBoard } from './publicCourtView'
+import { boardAsText, boardTiming, filterView, findMine, groupBoard, publicBoardErrorMessage } from './publicCourtView'
+
+describe('boardTiming and publicBoardErrorMessage', () => {
+  it('marks a board as past, current or future against the current session', () => {
+    expect(boardTiming('2026-12-16', '2026-12-23')).toBe('past')
+    expect(boardTiming('2026-12-23', '2026-12-23')).toBe('current')
+    expect(boardTiming('2026-12-30', '2026-12-23')).toBe('future')
+  })
+
+  it('never shows admin error text to visitors', () => {
+    expect(publicBoardErrorMessage('NETWORK')).toBe('Check your connection and try again.')
+    expect(publicBoardErrorMessage('UNAVAILABLE')).not.toMatch(/migration|admin/i)
+  })
+})
 
 const seat = (id: string, name: string, seedRank: number, at: [number, number, number] | null): PublicSeat => ({
   playerId: id, name, avatarUrl: null, seedRank,

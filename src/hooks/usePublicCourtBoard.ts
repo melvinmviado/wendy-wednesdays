@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { isBoardPublished, publicBoardApi, type PublicBoard, type PublicBoardApi } from '@/lib/publicCourtBoard'
 import type { CourtSettingsError } from '@/lib/courtSettings'
+import { prefersReducedMotion } from '@/utils/motion'
 import { REALTIME_DEBOUNCE_MS } from './usePlayers'
 
 /** Realtime cannot tell a signed-out visitor that a board was unpublished: this catches it. */
@@ -75,33 +76,53 @@ export function useCourtsPublished(sessionDate: string | null, check: (d: string
 }
 
 const PAUSE_MS = 4000
+/** Smooth-scroll speed: slow enough to read names while they move. */
+export const AUTO_SCROLL_PX_PER_S = 30
+/** With reduced motion, how much of the screen one page turn moves (the sticky header covers the rest). */
+const PAGE_TURN = 0.75
 
 /**
  * TV mode: when the content is taller than the screen, scroll it slowly to the bottom, pause,
- * jump back to the top, pause, and again. With reduced motion, turn a page at a time instead.
+ * jump back to the top, pause, and again. Driven by requestAnimationFrame at a fixed speed in px
+ * per second (smooth at any refresh rate), and idle while the tab is hidden. With reduced motion,
+ * turn a page at a time instead.
  */
 export function useAutoScroll(ref: RefObject<HTMLElement | null>, enabled = true) {
   useEffect(() => {
     const el = ref.current
-    if (!enabled || !el) return
-    const reduce = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    let pauseUntil = Date.now() + PAUSE_MS
+    if (!enabled || !el || typeof requestAnimationFrame !== 'function') return
+    const reduce = prefersReducedMotion()
+    let pauseUntil = performance.now() + PAUSE_MS
     let atEnd = false
-    const id = setInterval(() => {
-      if (el.scrollHeight <= el.clientHeight + 1 || Date.now() < pauseUntil) return
-      if (atEnd) {
-        el.scrollTop = 0
-        atEnd = false
-        pauseUntil = Date.now() + PAUSE_MS
+    let last: number | null = null
+    let pos = el.scrollTop // fractional: scrollTop rounds each frame's small step away
+    let frame = requestAnimationFrame(function step(t: number) {
+      frame = requestAnimationFrame(step)
+      const dt = last === null ? 0 : Math.min(t - last, 100) // a long gap (tab was hidden) is not a jump
+      last = t
+      if (document.hidden || el.scrollHeight <= el.clientHeight + 1 || t < pauseUntil) {
+        pos = el.scrollTop
         return
       }
-      el.scrollTop += reduce ? Math.floor(el.clientHeight * 0.9) : 1
-      if (reduce) pauseUntil = Date.now() + PAUSE_MS
+      if (atEnd) {
+        el.scrollTop = pos = 0
+        atEnd = false
+        pauseUntil = t + PAUSE_MS
+        return
+      }
+      if (reduce) {
+        el.scrollTop += Math.floor(el.clientHeight * PAGE_TURN)
+        pos = el.scrollTop
+        pauseUntil = t + PAUSE_MS
+      } else {
+        pos += (AUTO_SCROLL_PX_PER_S * dt) / 1000
+        el.scrollTop = pos
+      }
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) {
         atEnd = true
-        pauseUntil = Date.now() + PAUSE_MS
+        pauseUntil = t + PAUSE_MS
       }
-    }, reduce ? 500 : 40)
-    return () => clearInterval(id)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [ref, enabled])
 }
