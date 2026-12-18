@@ -46,7 +46,8 @@ export function usePairNights(api: PairApi = pairApi, refreshMs: number = PAIR_N
       if (mine !== latest.current) return
       setOffset(snap.nights.length > 0 ? snap.serverNow.getTime() - (t0 + t1) / 2 : 0)
       setTick(t1)
-      setNights(snap.nights)
+      // Same nights as last time (the usual 60 s poll): keep the old array so nothing downstream re-renders for it
+      setNights((prev) => (JSON.stringify(prev) === JSON.stringify(snap.nights) ? prev : snap.nights))
       setError(null)
     } catch (e) {
       if (mine === latest.current) setError(toPairError(e)) // keep showing the last good data

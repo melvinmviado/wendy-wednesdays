@@ -52,7 +52,7 @@ export function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-ground text-ink">
-      <header className="sticky top-0 z-30 w-full border-b border-line bg-ground">
+      <header data-admin-header className="sticky top-0 z-30 w-full border-b border-line bg-ground">
         <AdminNav current={adminSectionFor(pathname)} />
       </header>
 

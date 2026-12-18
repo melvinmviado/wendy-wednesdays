@@ -22,6 +22,7 @@ export function DockShell({ label, children, ref }: DockShellProps) {
       <div aria-hidden="true" className="h-[calc(var(--spacing-dock)+env(safe-area-inset-bottom))]" />
       <section
         ref={ref}
+        data-rsvp-dock
         aria-label={label}
         inert={keyboardOpen}
         className={`fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ground/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 motion-reduce:transition-none ${
