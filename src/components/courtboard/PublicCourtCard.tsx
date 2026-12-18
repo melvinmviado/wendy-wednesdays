@@ -21,9 +21,8 @@ export const SeatName: React.FC<{ seat: PublicSeat; me: boolean; match: boolean 
       {match ? <mark className="rounded bg-gold/30 px-0.5 text-ink">{seat.name}</mark> : seat.name}
       {me && <span className="ml-1 text-xs font-bold uppercase text-ink-soft">(you)</span>}
     </span>
-    <span className="shrink-0 text-xs tabular-nums text-muted">
-      <span className="sr-only">seed </span>#{seat.seedRank}
-    </span>
+    {/* "Seed 3", not "#3": a bare number reads as a court */}
+    <span className="shrink-0 text-xs tabular-nums text-muted">Seed {seat.seedRank}</span>
   </>
 )
 

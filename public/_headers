@@ -10,3 +10,7 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Logo and icons keep their names when the art changes, so a day rather than immutable.
+/logo/*
+  Cache-Control: public, max-age=86400

@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { PlayerScore, Result } from '../types/leaderboard'
 import { archivePlayer, deletePlayer, fetchPlayers, renamePlayer, restorePlayer } from '../data/players'
+import { findNamesake } from '../components/admin/playerNameMatch'
 import type { ToastApi } from './useToasts'
+
+/** How long "X archived." offers Undo. Restoring is an ordinary call, so this is only how long the button stays. */
+export const ARCHIVE_UNDO_MS = 8000
 
 export interface PlayerDialog {
   kind: 'rename' | 'archive' | 'delete' | 'role'
@@ -37,6 +41,11 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
   const [showArchived, setShowArchived] = useState(false)
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set())
   const [dialog, setDialog] = useState<PlayerDialog | null>(null)
+  // The latest lists, so an action started from an old closure (the archive toast's Undo) sees the present.
+  const playersRef = useRef(players)
+  playersRef.current = players
+  const archivedRef = useRef(archived)
+  archivedRef.current = archived
 
   const loadArchived = useCallback(async () => {
     setArchivedLoading(true)
@@ -57,10 +66,10 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
 
   /** Runs `call` with `apply` shown immediately; undoes `apply` if the call fails. */
   const optimistic = async <T,>(id: string, apply: () => void, call: () => Promise<Result<T>>): Promise<Result<T>> => {
-    const activeIndex = players.findIndex((p) => p.id === id)
-    const archivedIndex = archived.findIndex((p) => p.id === id)
-    const wasActive = players[activeIndex]
-    const wasArchived = archived[archivedIndex]
+    const activeIndex = playersRef.current.findIndex((p) => p.id === id)
+    const archivedIndex = archivedRef.current.findIndex((p) => p.id === id)
+    const wasActive = playersRef.current[activeIndex]
+    const wasArchived = archivedRef.current[archivedIndex]
     setPendingIds((s) => new Set(s).add(id))
     apply()
     const res = await call()
@@ -74,16 +83,6 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
       return next
     })
     return res
-  }
-
-  const finish = (res: Result<unknown>, success: string): boolean => {
-    if (res.ok) {
-      toast.push('success', success)
-      refresh()
-    } else {
-      toast.push('error', res.error.message)
-    }
-    return res.ok
   }
 
   /** Returns the result so the rename form can show server errors inline instead of a toast. */
@@ -103,18 +102,6 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
     return res
   }
 
-  const archive = async (player: PlayerScore): Promise<boolean> => {
-    const res = await optimistic(
-      player.id,
-      () => {
-        setPlayers((list) => list.filter((p) => p.id !== player.id))
-        setArchived((list) => [{ ...player, archivedAt: new Date().toISOString() }, ...list])
-      },
-      () => archivePlayer(player.id)
-    )
-    return finish(res, `${player.name} archived.`)
-  }
-
   const restore = async (player: PlayerScore): Promise<boolean> => {
     const res = await optimistic(
       player.id,
@@ -124,10 +111,44 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
       },
       () => restorePlayer(player.id)
     )
-    return finish(res, `${player.name} restored.`)
+    if (res.ok) {
+      toast.push('success', `${player.name} restored.`)
+      refresh()
+    } else if (res.error.code === 'DUPLICATE_NAME') {
+      const clash = findNamesake(player.name, playersRef.current, player.id)
+      toast.push('error', `Can't restore ${player.name}: ${clash ? `the active player ${clash.name}` : 'another active player'} has that name. Rename one of them first.`)
+    } else {
+      toast.push('error', res.error.message)
+    }
+    return res.ok
+  }
+  const restoreRef = useRef(restore)
+  restoreRef.current = restore
+
+  /** The dialog shows a failure inline, so only success is toasted (with Undo). */
+  const archive = async (player: PlayerScore): Promise<Result<unknown>> => {
+    const res = await optimistic(
+      player.id,
+      () => {
+        setPlayers((list) => list.filter((p) => p.id !== player.id))
+        setArchived((list) => [{ ...player, archivedAt: new Date().toISOString() }, ...list])
+      },
+      () => archivePlayer(player.id)
+    )
+    if (res.ok) {
+      const archivedPlayer = { ...player, archivedAt: res.data.archivedAt ?? new Date().toISOString() }
+      toast.push('success', `${player.name} archived.`, {
+        durationMs: ARCHIVE_UNDO_MS,
+        // Restoring is an ordinary call, so the Undo has no deadline: hover or focus keeps it
+        action: { label: 'Undo', onClick: () => void restoreRef.current(archivedPlayer), expiresAt: null },
+      })
+      refresh()
+    }
+    return res
   }
 
-  const remove = async (player: PlayerScore): Promise<boolean> => {
+  /** The dialog shows a failure inline, so only success is toasted. */
+  const remove = async (player: PlayerScore): Promise<Result<unknown>> => {
     const res = await optimistic(
       player.id,
       () => {
@@ -136,7 +157,11 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
       },
       () => deletePlayer(player.id)
     )
-    return finish(res, `${player.name} deleted.`)
+    if (res.ok) {
+      toast.push('success', `${player.name} deleted.`)
+      refresh()
+    }
+    return res
   }
 
   return {
@@ -146,6 +171,7 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
     loadArchived,
     showArchived,
     toggleArchived: () => setShowArchived((v) => !v),
+    setShowArchived,
     pendingIds,
     dialog,
     openDialog: (kind: PlayerDialog['kind'], player: PlayerScore) => setDialog({ kind, player }),

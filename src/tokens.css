@@ -3,14 +3,22 @@
   --color-surface: #181414;
   --color-raised: #251f1f;
   --color-line: #4a4040;
+  /* Form-control borders (inputs, selects): 4.15:1 on ground, 3.84:1 on surface, 3.41:1 on raised (1.4.11 needs 3:1).
+     Dividers and cards keep the softer line. */
+  --color-line-strong: #7d706e;
   --color-ink: #f7f2f1;
   --color-ink-soft: #d6cdcb;
   --color-muted: #ada2a0;
   --color-brand: #dc2626;
+  /* brand-hover is a light red for text and icons on dark backgrounds (5.25:1 on surface). It is NOT a button
+     fill: brand-ink on it is only 3.27:1. Primary buttons hover to brand-strong instead (brand-ink on it: 6.09:1). */
   --color-brand-hover: #f05252;
+  --color-brand-strong: #b91c1c;
   --color-brand-ink: #fff6f5;
   --color-brand-soft: #3a1313;
-  --color-ok: #34d399;
+  --color-ok: #34d399; /* success: 9.51:1 on surface */
+  /* Warning (semantic, same hue as the gold medal today): 10.95:1 on surface. Use warn for notices, gold for medals. */
+  --color-warn: #fbbf24;
   --color-gold: #fbbf24;
   --color-silver: #d5dbe3;
   --color-bronze: #e08a2e;
@@ -20,6 +28,8 @@
    anything that has to clear it: the toasts and the admin save bar. Add env(safe-area-inset-bottom) where needed. */
 @theme {
   --spacing-dock: 4rem;
+  /* Height of the sticky admin header (AdminNav: 44px items + py-1.5 + 1px border). Sticky admin bars sit below it. */
+  --spacing-admin-header: 3.5625rem;
 }
 
 /* Player stats modal: bottom sheet on mobile, centered dialog on desktop */

@@ -1,12 +1,14 @@
 import React from 'react'
 import { X } from 'lucide-react'
 import type { CourtData } from '@/types/leaderboard'
+import { IconButton } from '@/components/ui/IconButton'
 
 type Slot = CourtData['slots'][number]
 
 interface SlotCellProps {
   slot: Slot
   place: 1 | 2
+  courtNumber: number
   isTargeted: boolean
   isPicked: boolean
   isNext: boolean
@@ -14,8 +16,17 @@ interface SlotCellProps {
   onRemove: () => void
 }
 
+/** The slot's accessible name: court, place and points, plus its state. */
+export function slotLabel({ slot, place, courtNumber, isTargeted, isNext }: Pick<SlotCellProps, 'slot' | 'place' | 'courtNumber' | 'isTargeted' | 'isNext'>): string {
+  const where = `Court ${courtNumber}, ${place === 1 ? '1st' : '2nd'} place team, ${slot.points} ${slot.points === 1 ? 'point' : 'points'}`
+  if (slot.playerId) return `${slot.playerName}, ${where}`
+  const state = isTargeted ? ', selected for the next player' : isNext ? ', next to fill' : ''
+  return `Empty slot, ${where}${state}`
+}
+
 // One player position on a court: seated, picked for swap/move, targeted, next in order, or open.
-export const SlotCell: React.FC<SlotCellProps> = ({ slot, place, isTargeted, isPicked, isNext, onTap, onRemove }) => {
+// The slot is a real button; Remove sits beside it, never inside it.
+export const SlotCell: React.FC<SlotCellProps> = ({ slot, place, courtNumber, isTargeted, isPicked, isNext, onTap, onRemove }) => {
   const isFilled = Boolean(slot.playerId)
   const ordinal = place === 1 ? '1st' : '2nd'
   const medal = place === 1 ? 'bg-gold text-ground' : 'bg-silver text-ground'
@@ -30,25 +41,16 @@ export const SlotCell: React.FC<SlotCellProps> = ({ slot, place, isTargeted, isP
     : 'border-dashed border-line bg-ground hover:bg-surface'
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-pressed={isPicked || isTargeted}
-      aria-label={isFilled ? `${slot.playerName}, ${ordinal} place team` : `Empty ${ordinal} place slot`}
-      onClick={onTap}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onTap()
-        }
-      }}
-      className={`flex min-h-16 select-none items-center justify-between gap-2 rounded-lg border p-2.5 transition-colors cursor-pointer ${state}`}
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-        <span className={`flex h-7 w-9 shrink-0 items-center justify-center rounded-md text-sm font-black ${medal}`}>
-          {ordinal}
-        </span>
-        <div className="min-w-0 flex-1">
+    <div className={`flex min-h-16 items-center gap-1 rounded-lg border transition-colors ${state}`}>
+      <button
+        type="button"
+        onClick={onTap}
+        aria-pressed={isFilled ? isPicked : undefined}
+        aria-label={slotLabel({ slot, place, courtNumber, isTargeted, isNext })}
+        className="flex min-h-16 min-w-0 flex-1 select-none items-center gap-2.5 rounded-lg p-2.5 text-left cursor-pointer"
+      >
+        <span className={`flex h-7 w-9 shrink-0 items-center justify-center rounded-md text-sm font-black ${medal}`}>{ordinal}</span>
+        <span className="min-w-0 flex-1">
           {isFilled ? (
             <>
               <span className="block truncate text-base font-bold text-ink">{slot.playerName}</span>
@@ -61,21 +63,17 @@ export const SlotCell: React.FC<SlotCellProps> = ({ slot, place, isTargeted, isP
               {isTargeted ? 'Selected Target' : isNext ? `Next: ${ordinal} Place` : `Partner ${slot.playerIndex}`}
             </span>
           )}
-        </div>
-      </div>
+        </span>
+      </button>
       {isFilled && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onRemove()
-          }}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-ink-soft transition-colors hover:bg-brand-soft hover:text-ink cursor-pointer"
+        <IconButton
+          label={`Remove ${slot.playerName} from Court ${courtNumber}`}
           title="Remove from court (did not attend)"
-          aria-label={`Remove ${slot.playerName} from court`}
-        >
-          <X className="h-5 w-5" />
-        </button>
+          icon={X}
+          tone="secondary"
+          className="mr-2"
+          onClick={onRemove}
+        />
       )}
     </div>
   )

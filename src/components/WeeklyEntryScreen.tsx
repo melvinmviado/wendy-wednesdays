@@ -1,137 +1,106 @@
 import React, { useState } from 'react'
-import { CheckCircle2, AlertCircle, ArrowLeft, HelpCircle } from 'lucide-react'
-import { PlayerScore } from '../types/leaderboard'
-import { useWeeklyEntry } from '../hooks/useWeeklyEntry'
+import { ArrowLeft, HelpCircle } from 'lucide-react'
+import { useNavigate, useSearchParams } from 'react-router'
+import type { PlayerScore } from '@/types/leaderboard'
+import type { PairNight } from '@/types/pairs'
+import { useWeeklyEntry } from '@/hooks/useWeeklyEntry'
+import { useConfirm } from '@/components/ui/useConfirm'
+import { Button } from '@/components/ui/Button'
+import { useAdminContext, type AdminContext } from '@/pages/admin/adminContext'
 import { SaveResultModal } from './SaveResultModal'
 import { EntryBoard } from './weekly/EntryBoard'
+import { EntryNotices } from './weekly/EntryNotices'
 import { HelpModal } from './weekly/HelpModal'
-import { btnGhost } from './weekly/styles'
 import { BreakSaveConfirm } from './weekly/BreakSaveConfirm'
-import type { PairNight } from '@/types/pairs'
+import { WeekPicker } from './weekly/WeekPicker'
+import { parseSeasonWeek } from '@/utils/playerStats'
 
 interface WeeklyEntryScreenProps {
   roster: PlayerScore[]
-  onBackToLeaderboard: () => void
+  /** Leaves the screen. Both admin pages send it to the admin dashboard, and the button says so. */
+  onBack: () => void
   onLeaderboardUpdated: () => void
   onAddNewPlayerToRoster: (newPlayer: PlayerScore) => void
   /** No-points nights near today: saving asks first while there are any. */
   breakNights?: PairNight[]
 }
 
-const WEEKS = [1, 2, 3, 4, 5, 6, 7, 8]
-
 export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
   roster,
-  onBackToLeaderboard,
+  onBack,
   onLeaderboardUpdated,
   onAddNewPlayerToRoster,
   breakNights = [],
 }) => {
-  const w = useWeeklyEntry({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster })
+  const { confirm, dialog } = useConfirm()
+  // Admin pages share their toasts (for Undo); outside the admin layout there are none.
+  const admin = useAdminContext() as AdminContext | undefined
+  const navigate = useNavigate()
+  // ?week=N (the results tab's "Edit week N" link) opens that week instead of the first unrecorded one
+  const [params] = useSearchParams()
+  const initialWeek = parseSeasonWeek(params.get('week'))
+  const w = useWeeklyEntry({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster, confirm, toast: admin?.toasts.push, initialWeek })
   const [helpOpen, setHelpOpen] = useState(false)
   const [confirmingBreak, setConfirmingBreak] = useState(false)
-  const {
-    selectedWeek,
-    selectWeek,
-    saving,
-    loadFailed,
-    retryLoad,
-    saveResult,
-    setSaveResult,
-    saveSuccessMsg,
-    errorMsg,
-    handleSaveWeek,
-    legacyPlacedCount,
-    dismissLegacyNotice,
-  } = w
+  const { selectedWeek, saving, saveResult, setSaveResult, handleSaveWeek } = w
+
   const saveWeek = async () => {
     if (breakNights.length > 0) setConfirmingBreak(true)
     else await handleSaveWeek()
   }
 
+  // Leaving keeps the draft on this device when it could be stored; the copy says which it is
+  const leave = async (go: () => void) => {
+    if (w.isDirty) {
+      const kept = w.hasStoredDraft()
+      const ok = await confirm({
+        title: `Leave Week ${selectedWeek} without saving?`,
+        body: kept
+          ? `Nothing has been saved yet. This device keeps your seating, and opening Week ${selectedWeek} again offers to restore it.`
+          : `Nothing has been saved yet, and this device couldn't keep a copy. Your seating is lost if you leave.`,
+        tone: kept ? 'primary' : 'danger',
+        confirmLabel: 'Leave without saving',
+        cancelLabel: 'Stay',
+      })
+      if (!ok) return
+    }
+    go()
+  }
+
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <div className="@container mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-        <button onClick={onBackToLeaderboard} className={btnGhost}>
-          <ArrowLeft className="h-4 w-4" />
-          <span>Leaderboard</span>
-        </button>
-        <h2 className="text-lg font-bold text-ink">Doubles Court Cards (2 Teams / Court)</h2>
-        <button onClick={() => setHelpOpen(true)} className={`${btnGhost} min-h-11`}>
-          <HelpCircle className="h-4 w-4" />
-          <span>How it works</span>
-        </button>
+        <Button variant="secondary" onClick={() => void leave(onBack)}>
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Admin dashboard
+        </Button>
+        <div className="text-center">
+          <h2 className="text-lg font-bold text-ink">Record results</h2>
+          <p className="text-sm text-muted">Court cards: 2 teams per court</p>
+        </div>
+        <Button variant="secondary" onClick={() => setHelpOpen(true)}>
+          <HelpCircle className="h-4 w-4" aria-hidden="true" />
+          How it works
+        </Button>
       </header>
 
-      <section className="flex flex-col gap-3" aria-labelledby="week-label">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 id="week-label" className="text-base font-semibold text-ink-soft">
-            Select Week (1 to 8)
-          </h3>
-          <span className="text-base font-bold text-ink tabular-nums">Active: Week {selectedWeek}</span>
-        </div>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-          {WEEKS.map((week) => {
-            const isSelected = selectedWeek === week
-            return (
-              <button
-                key={week}
-                aria-pressed={isSelected}
-                disabled={saving}
-                onClick={() => selectWeek(week)}
-                className={`rounded-lg border px-2 py-3 text-base font-bold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
-                  isSelected
-                    ? 'border-brand bg-brand text-brand-ink'
-                    : 'border-line bg-surface text-ink-soft hover:bg-raised hover:text-ink'
-                }`}
-              >
-                <span>Week {week}</span>
-              </button>
-            )
-          })}
-        </div>
-      </section>
+      <WeekPicker
+        selectedWeek={selectedWeek}
+        recorded={w.recordedWeeks}
+        recordedFailed={w.recordedFailed}
+        disabled={saving}
+        onSelect={(week) => void w.selectWeek(week)}
+        playedOn={w.canSaveDate ? { value: w.playedOn, onChange: w.setPlayedOn } : undefined}
+      />
 
-      {saveSuccessMsg && (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-ok/50 bg-surface p-3.5 text-base text-ink">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-ok" />
-            <span>{saveSuccessMsg}</span>
-          </div>
-          <button onClick={onBackToLeaderboard} className="shrink-0 font-bold text-ink underline hover:text-brand-hover cursor-pointer">
-            View Standings
-          </button>
-        </div>
-      )}
-
-      {legacyPlacedCount > 0 && (
-        <div role="status" className="flex items-center justify-between gap-3 rounded-lg border border-gold/60 bg-surface p-3.5 text-base text-ink">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5 shrink-0 text-gold" />
-            <span>
-              {legacyPlacedCount} {legacyPlacedCount === 1 ? 'player was' : 'players were'} attended but unseated;
-              they've been placed on courts, please verify.
-            </span>
-          </div>
-          <button onClick={dismissLegacyNotice} className="shrink-0 font-bold text-ink underline hover:text-brand-hover cursor-pointer">
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      {errorMsg && (
-        <div role="alert" className="flex items-center gap-2 rounded-lg border border-brand bg-brand-soft p-3.5 text-base text-ink">
-          <AlertCircle className="h-5 w-5 shrink-0 text-brand-hover" />
-          <span className="flex-1">{errorMsg}</span>
-          {loadFailed && (
-            <button onClick={() => void retryLoad()} className="shrink-0 font-bold text-ink underline hover:text-brand-hover cursor-pointer">
-              Retry
-            </button>
-          )}
-        </div>
-      )}
+      <EntryNotices w={w} />
 
       <EntryBoard w={{ ...w, handleSaveWeek: saveWeek }} rosterSize={roster.length} />
+
+      {/* One always-mounted live region: where each player landed, removals and swaps */}
+      <p className="sr-only" aria-live="polite">
+        {w.announcement}
+      </p>
 
       {confirmingBreak && (
         <BreakSaveConfirm
@@ -151,12 +120,14 @@ export const WeeklyEntryScreen: React.FC<WeeklyEntryScreenProps> = ({
         result={saveResult}
         weekNumber={selectedWeek}
         onClose={() => setSaveResult(null)}
-        onViewStandings={onBackToLeaderboard}
+        onViewLeaderboard={() => void leave(() => navigate('/'))}
         onRetry={() => {
           setSaveResult(null)
-          handleSaveWeek()
+          void handleSaveWeek()
         }}
       />
+
+      {dialog}
     </div>
   )
 }

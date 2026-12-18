@@ -48,7 +48,7 @@ export function RegisteredTeamCard(p: RegisteredTeamCardProps) {
           ))}
         </span>
         <div className="min-w-0">
-          <h3 className="text-lg font-bold text-ink wrap-break-word">{teamName(p.team.players)}</h3>
+          <h2 className="text-lg font-bold text-ink wrap-break-word">{teamName(p.team.players)}</h2>
           <p className="text-sm text-ink-soft">2 spots confirmed</p>
         </div>
       </div>

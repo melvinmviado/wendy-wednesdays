@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { type RefObject } from 'react'
 import type { PlayerAdmin } from '../../hooks/usePlayerAdmin'
 import { RenamePlayerModal } from './RenamePlayerModal'
 import { ArchivePlayerDialog } from './ArchivePlayerDialog'
@@ -6,8 +6,12 @@ import { DeletePlayerDialog } from './DeletePlayerDialog'
 import { SetRoleModal } from './SetRoleModal'
 import type { useSetPlayerRole } from '../../hooks/useSetPlayerRole'
 
-/** Renders whichever admin dialog is open. */
-export const PlayerAdminDialogs: React.FC<{ admin: PlayerAdmin; roles: ReturnType<typeof useSetPlayerRole> }> = ({ admin, roles }) => {
+/** Renders whichever admin dialog is open. `returnFocusRef` takes focus after an archive or delete removes the row. */
+export const PlayerAdminDialogs: React.FC<{
+  admin: PlayerAdmin
+  roles: ReturnType<typeof useSetPlayerRole>
+  returnFocusRef?: RefObject<HTMLElement | null>
+}> = ({ admin, roles, returnFocusRef }) => {
   const { dialog, closeDialog } = admin
   if (!dialog) return null
   const { kind, player } = dialog
@@ -42,7 +46,7 @@ export const PlayerAdminDialogs: React.FC<{ admin: PlayerAdmin; roles: ReturnTyp
     )
   }
   if (kind === 'archive') {
-    return <ArchivePlayerDialog player={player} onConfirm={() => admin.archive(player)} onClose={closeDialog} />
+    return <ArchivePlayerDialog player={player} onConfirm={() => admin.archive(player)} onClose={closeDialog} returnFocusRef={returnFocusRef} />
   }
   return (
     <DeletePlayerDialog
@@ -50,6 +54,7 @@ export const PlayerAdminDialogs: React.FC<{ admin: PlayerAdmin; roles: ReturnTyp
       onConfirm={() => admin.remove(player)}
       onArchiveInstead={isArchived ? undefined : () => admin.openDialog('archive', player)}
       onClose={closeDialog}
+      returnFocusRef={returnFocusRef}
     />
   )
 }

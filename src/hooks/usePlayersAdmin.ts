@@ -7,6 +7,8 @@ import { useSetPlayerRole } from './useSetPlayerRole'
 import { usePlayers } from './usePlayers'
 import type { ToastApi } from './useToasts'
 
+const byName = (a: PlayerScore, b: PlayerScore) => a.name.localeCompare(b.name)
+
 /**
  * Everything the admin Players page needs: the roster, rename / archive / restore / delete
  * (usePlayerAdmin), adding a player, and the search + "show archived" view of the list.
@@ -37,13 +39,28 @@ export function usePlayersAdmin(toast: Pick<ToastApi, 'push'>) {
     [setPlayers, toast, refresh],
   )
 
-  const { showArchived, archived } = admin
-  const rows = useMemo(() => {
+  const { archived } = admin
+  // Both lists filtered by the search, A-Z. Archived matches are counted even while hidden, for the hint.
+  const { activeRows, archivedRows } = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const all = showArchived ? [...players, ...archived] : players
-    const matched = q ? all.filter((p) => p.name.toLowerCase().includes(q)) : all
-    return [...matched].sort((a, b) => a.name.localeCompare(b.name))
-  }, [players, archived, showArchived, query])
+    const filter = (list: PlayerScore[]) => [...(q ? list.filter((p) => p.name.toLowerCase().includes(q)) : list)].sort(byName)
+    return { activeRows: filter(players), archivedRows: filter(archived) }
+  }, [players, archived, query])
 
-  return { admin, roles, rows, activeCount: players.length, loading: loadingDb, error: dbError, retry: refresh, add, query, setQuery }
+  return {
+    admin,
+    roles,
+    activeRows,
+    archivedRows,
+    activeCount: players.length,
+    archivedCount: archived.length,
+    loading: loadingDb,
+    error: dbError,
+    retry: refresh,
+    add,
+    query,
+    setQuery,
+  }
 }
+
+export type PlayersAdmin = ReturnType<typeof usePlayersAdmin>

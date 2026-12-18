@@ -5,6 +5,7 @@ import {
   checkNightForm,
   isNightDirty,
   newNightValues,
+  shiftNightDates,
   toNightFormValues,
   type NightField,
   type NightFormValues,
@@ -44,10 +45,15 @@ export function usePairNightForm({ night, takenDates, now, save, toast, onSaved 
     [values, night, timeZone, now, takenDates],
   )
   const dirty = isNew || (saved !== null && isNightDirty(values, saved))
+  // For a new night `dirty` is always true (it can be saved as it starts); this says whether it was edited.
+  const initial = useRef(values)
+  const touchedAny = isNightDirty(values, initial.current)
 
   const set = useCallback(<K extends keyof NightFormValues>(name: K, value: NightFormValues[K]) => {
-    setValues((v) => ({ ...v, [name]: value }))
-  }, [])
+    // A new night's other times follow its start to another Wednesday (an existing night keeps its date).
+    if (isNew && name === 'start') setValues((v) => shiftNightDates(v, value as string))
+    else setValues((v) => ({ ...v, [name]: value }))
+  }, [isNew])
   const blur = useCallback((name: NightField) => setTouched((t) => ({ ...t, [name]: true })), [])
   const reset = useCallback(() => {
     if (saved) setValues(saved)
@@ -71,6 +77,7 @@ export function usePairNightForm({ night, takenDates, now, save, toast, onSaved 
   const visible = (name: NightField) => submitted || touched[name]
   return {
     timeZone, isNew, values, dirty, saving,
+    touchedAny,
     errorCount: Object.keys(check.errors).length,
     submitted,
     errorFor: (name: NightField) => (visible(name) ? check.errors[name] : undefined),

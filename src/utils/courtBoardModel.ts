@@ -128,3 +128,31 @@ export function describeEdit(before: BoardEntry[], edit: BoardEdit, courtOrder: 
   if (!edit.to) return `${edit.player.name} is sitting out.`
   return `${onBoard ? 'Moved' : 'Added'} ${edit.player.name} to ${court(edit.to)}.`
 }
+
+export interface RsvpMismatch {
+  /** No longer confirmed, still on the board. */
+  leftList: string[]
+  /** Confirmed, not on the board. */
+  notSeated: string[]
+}
+
+/** Where the RSVP list no longer matches the board, checked against the board as it is now. */
+export function rsvpMismatch(
+  entries: BoardEntry[],
+  changes: { kind: 'not_confirmed' | 'not_on_board'; id: string | null; name: string }[],
+): RsvpMismatch {
+  const onBoard = new Set(entries.map((e) => e.id))
+  return {
+    leftList: changes.filter((c) => c.kind === 'not_confirmed' && c.id && onBoard.has(c.id)).map((c) => c.name),
+    notSeated: changes.filter((c) => c.kind === 'not_on_board' && !(c.id && onBoard.has(c.id))).map((c) => c.name),
+  }
+}
+
+/** What a publish should ask about first (duplicates block it instead), one line each. */
+export function publishWarnings(issues: BoardIssues, mismatch: RsvpMismatch): string[] {
+  return [
+    ...issues.shortCourts.map((c) => `Court ${c.number} has ${c.count} ${c.count === 1 ? 'player' : 'players'}, not 4.`),
+    ...(mismatch.leftList.length ? [`No longer confirmed, still on the board: ${mismatch.leftList.join(', ')}.`] : []),
+    ...(mismatch.notSeated.length ? [`Confirmed, not on the board: ${mismatch.notSeated.join(', ')}.`] : []),
+  ]
+}

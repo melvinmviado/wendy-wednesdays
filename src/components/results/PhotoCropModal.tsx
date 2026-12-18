@@ -1,7 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import Cropper from 'react-easy-crop'
-import { Loader2, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { CropArea, getCroppedBlob } from '../../utils/cropImage'
+import { useBackdropClose } from '@/hooks/useBackdropClose'
+import { useDialogBehavior } from '@/hooks/useDialogBehavior'
+import { Button } from '@/components/ui/Button'
+import { IconButton } from '@/components/ui/IconButton'
 
 interface PhotoCropModalProps {
   file: File
@@ -13,9 +17,6 @@ interface PhotoCropModalProps {
   outputSize?: number
   cropShape?: 'rect' | 'round'
 }
-
-const btn =
-  'inline-flex items-center justify-center gap-2 min-h-10 px-4 rounded-lg text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed'
 
 // Square (1:1) crop box: drag to reposition, slider to zoom, then export a square JPEG (1080 px by default).
 export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
@@ -40,13 +41,15 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
     return () => URL.revokeObjectURL(url)
   }, [file])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !busy) onCancel()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onCancel])
+  // Escape, focus trap, scroll lock and focus return; nothing closes it while the crop is being made.
+  const panelRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const cancel = () => {
+    if (!busy) onCancel()
+  }
+  useDialogBehavior(true, panelRef, cancel)
+  // Dragging the photo and letting go outside the panel must not throw the crop away (RP-15).
+  const backdrop = useBackdropClose(cancel)
 
   const onCropComplete = useCallback((_: unknown, pixels: CropArea) => setArea(pixels), [])
 
@@ -65,15 +68,17 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
   const step = (delta: number) => setZoom((z) => Math.min(3, Math.max(1, Number((z + delta).toFixed(2)))))
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ground/90" onClick={() => !busy && onCancel()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ground/90" {...backdrop}>
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-line bg-surface p-4 sm:p-5 flex flex-col gap-4"
+        className="w-full max-w-md max-h-full overflow-y-auto rounded-2xl border border-line bg-surface p-4 sm:p-5 flex flex-col gap-4 outline-none"
       >
-        <h2 className="text-lg font-black text-ink">{title}</h2>
+        <h2 id={titleId} className="text-lg font-bold text-ink">{title}</h2>
 
         <div className="relative w-full aspect-square overflow-hidden rounded-xl bg-ground touch-none">
           {src && (
@@ -94,9 +99,7 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
-          <button type="button" aria-label="Zoom out" className={`${btn} border border-line bg-raised text-ink px-3`} onClick={() => step(-0.1)}>
-            <Minus className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <IconButton label="Zoom out" icon={Minus} tone="secondary" onClick={() => step(-0.1)} />
           <input
             type="range"
             aria-label="Zoom"
@@ -107,9 +110,7 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
             onChange={(e) => setZoom(Number(e.target.value))}
             className="flex-1 min-w-0 accent-brand h-10 cursor-pointer"
           />
-          <button type="button" aria-label="Zoom in" className={`${btn} border border-line bg-raised text-ink px-3`} onClick={() => step(0.1)}>
-            <Plus className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <IconButton label="Zoom in" icon={Plus} tone="secondary" onClick={() => step(0.1)} />
         </div>
         <p className="text-sm text-muted">Drag to reposition. Use the slider or pinch to zoom.</p>
 
@@ -120,13 +121,12 @@ export const PhotoCropModal: React.FC<PhotoCropModalProps> = ({
         )}
 
         <div className="flex gap-2">
-          <button type="button" className={`${btn} flex-1 border border-line bg-surface text-ink hover:bg-raised`} onClick={onCancel} disabled={busy}>
+          <Button className="flex-1" onClick={onCancel} disabled={busy}>
             Cancel
-          </button>
-          <button type="button" className={`${btn} flex-1 bg-brand text-brand-ink hover:bg-brand-hover`} onClick={handleSave} disabled={busy || !area}>
-            {busy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
+          </Button>
+          <Button variant="primary" className="flex-1" onClick={handleSave} disabled={!area} busy={busy}>
             <span>{saveLabel}</span>
-          </button>
+          </Button>
         </div>
       </div>
     </div>

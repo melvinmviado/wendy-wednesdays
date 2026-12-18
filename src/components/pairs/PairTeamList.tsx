@@ -1,24 +1,24 @@
+import { Users } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { PAIR_TEAMS_EMPTY, PAIR_TEAMS_EMPTY_CLOSED } from '@/content/pairRegistration'
 import type { PairTeam } from '@/types/pairs'
-import { teamName, teamSpotsLeft } from '@/utils/pairNights'
+import { teamName } from '@/utils/pairNights'
 
 interface PairTeamListProps {
   teams: PairTeam[]
-  capacity: number
   myTeamId: string | null
+  /** Registration has closed: the empty state says no teams were added. */
+  closed?: boolean
 }
 
-/** Everyone registered for the night, in the order they signed up, and the spots left. */
-export function PairTeamList({ teams, capacity, myTeamId }: PairTeamListProps) {
-  const left = teamSpotsLeft(capacity, teams.length)
+/** Everyone registered for the night, in the order they signed up. Capacity is shown once, in the header. */
+export function PairTeamList({ teams, myTeamId, closed = false }: PairTeamListProps) {
   return (
     <section aria-label="Registered teams" className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-lg font-bold text-ink">Teams</h3>
-        <p className="text-sm text-ink-soft">{left === 0 ? 'Full' : `${left} team ${left === 1 ? 'spot' : 'spots'} remaining`}</p>
-      </div>
+      <h2 className="text-lg font-bold text-ink">Teams</h2>
       {teams.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-5 text-center text-sm text-muted">No teams yet. Be the first to register.</p>
+        <EmptyState icon={Users} title={closed ? PAIR_TEAMS_EMPTY_CLOSED : PAIR_TEAMS_EMPTY} />
       ) : (
         <ol className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
           {teams.map((t, i) => (

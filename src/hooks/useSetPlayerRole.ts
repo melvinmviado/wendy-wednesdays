@@ -25,7 +25,7 @@ export function useSetPlayerRole({ toast, onChanged }: Args) {
         setError(res.error.message) // shown inline by the caller
         return false
       }
-      toast.push('success', role ? `${player.name} is now ${roleInfo(role).label}.` : `Cleared ${player.name}'s role.`)
+      toast.push('success', role ? `${player.name} is now ${roleInfo(role).label}.` : `Cleared ${player.name}'s badge.`)
       onChanged()
       return true
     },

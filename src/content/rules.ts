@@ -22,6 +22,10 @@ export const VENUE_STREET_ADDRESS: string | null = null
 
 export const VENUE_NAME = 'Pickleplex Oshawa, Ontario'
 export const VENUE_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Pickleplex+Oshawa+Ontario'
+// TODO(run times, known gap): three times disagree. This copy says 6-10 PM, the app's built-in
+// schedule (rsvpSchedule.ts / the rsvp_* SQL) runs 8-10 PM with the cutoff 24 h before an 8 PM
+// start, and the admin "Next Wednesday" quick-fill uses 7-9 PM. Left as is on purpose until the
+// organizers confirm the real start (docs/ui-audit/batches/DECISIONS.md #1).
 export const PLAY_TIME = 'Wednesdays, 6:00pm to 10:00pm'
 
 export type RulesIconKey = 'courts' | 'points' | 'rsvp' | 'guests' | 'pairs' | 'gym' | 'games'
@@ -58,8 +62,12 @@ export const RULES_SECTIONS: RulesSectionContent[] = [
           'Starting courts are seeded by the current standings.',
           'Winners move up one court and split partners.',
           'Losers move down one court and split partners.',
-          'Winners on Court 1 stay on Court 1. Losers on the bottom court stay on the bottom court.',
+          'Winners on the top court stay on the top court. Losers on the bottom court stay on the bottom court.',
         ],
+      },
+      {
+        kind: 'text',
+        text: "Court numbers: the starting-courts board shows the gym's own court numbers (the top court might be Court 10). Weekly results count from the top instead, so Court 1 in the results is always that night's top court.",
       },
     ],
   },
@@ -72,9 +80,9 @@ export const RULES_SECTIONS: RulesSectionContent[] = [
       {
         kind: 'bullets',
         items: [
-          'Points are based on where you place on your court.',
-          'The loser of the bottom court receives 1 point.',
-          'Every placement above that gains 1 more point. For example, with 6 courts the winner of Court 6 receives 2 points, the loser of Court 5 receives 3 points, and so on up the courts.',
+          'Points are based on where your team places on your court. Both partners get the team\'s points.',
+          'The losing team on the bottom court receives 1 point.',
+          'Every placement above that gains 1 more point. For example, the winners on the bottom court receive 2 points, the losers one court up receive 3 points, and so on up to the top court.',
           'Total points across the 8-week season decide the season champion.',
         ],
       },
@@ -94,10 +102,13 @@ export const RULES_SECTIONS: RulesSectionContent[] = [
             when: RSVP_CUTOFF_TIME ? `Tuesday, ${RSVP_CUTOFF_TIME}` : 'Tuesday',
             what: 'RSVP cutoff.',
           },
-          { when: 'Tuesday night', what: 'Scheduled starting courts go live.' },
           {
-            when: 'Wednesday afternoon',
-            what: `Emergency drops: contact ${contactNames} right away so a spot can be offered to the waitlist.`,
+            when: 'After the cutoff',
+            what: "The organizer posts the starting courts. Open them from Courts in the Who's playing bar, or at /courts.",
+          },
+          {
+            when: 'Can\'t make it after the cutoff?',
+            what: `Contact ${contactNames} right away, even on Wednesday, so your spot can be offered to the waitlist.`,
           },
         ],
       },

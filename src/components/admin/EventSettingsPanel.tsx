@@ -1,8 +1,13 @@
 import React, { useEffect, useRef } from 'react'
-import { Calendar, CalendarClock, Clock, Loader2, Save, TriangleAlert } from 'lucide-react'
+import { Calendar, CalendarClock, Clock, Save, TriangleAlert } from 'lucide-react'
 import { zoneGenericName } from '../../lib/datetime'
 import type { EventSettings, EventSettingsInput, EventSettingsResult } from '../../lib/eventSettings'
 import { useEventSettingsForm } from '../../hooks/useEventSettingsForm'
+import { Button } from '@/components/ui/Button'
+import { Field, inputClass } from '@/components/ui/Field'
+import { useConfirm } from '@/components/ui/useConfirm'
+import { QUICK_FILL_RUN, waitlistedByCapacity } from '@/utils/eventSettingsForm'
+import { formatSessionDate } from '@/utils/rsvpSchedule'
 import { DateTimeField } from './DateTimeField'
 import { SavedSettingsSummary } from './SavedSettingsSummary'
 
@@ -10,14 +15,15 @@ interface EventSettingsPanelProps {
   settings: EventSettings | null
   update: (input: EventSettingsInput) => Promise<EventSettingsResult<EventSettings>>
   toast: (kind: 'success' | 'error', message: string) => void
+  /** Players confirmed for the coming run, to warn when a lower capacity waitlists some. */
+  confirmed?: { sessionDate: string; count: number } | null
 }
 
-const quiet =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover'
-
 /** The RSVP / event schedule form. Rules live in utils/eventSettingsForm.ts; state in the hook. */
-export const EventSettingsPanel: React.FC<EventSettingsPanelProps> = ({ settings, update, toast }) => {
-  const f = useEventSettingsForm({ settings, update, toast })
+export const EventSettingsPanel: React.FC<EventSettingsPanelProps> = ({ settings, update, toast, confirmed = null }) => {
+  const { confirm, dialog } = useConfirm()
+  const confirmReplace = (body: string) => confirm({ title: 'Replace the saved run?', body, confirmLabel: 'Replace and save', tone: 'danger' })
+  const f = useEventSettingsForm({ settings, update, toast, confirmReplace })
   const confirmRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (f.confirming) confirmRef.current?.focus()
@@ -29,34 +35,47 @@ export const EventSettingsPanel: React.FC<EventSettingsPanelProps> = ({ settings
     onBlur: () => f.blur(name),
     error: f.errorFor(name),
     warning: f.warningFor(name),
+    timeZone: f.timeZone,
   })
   const zone = zoneGenericName(f.timeZone)
+  const waitlisted = waitlistedByCapacity(f.values, f.timeZone, confirmed)
 
   return (
     <div className="flex flex-col gap-6">
       <SavedSettingsSummary settings={settings} now={new Date()} />
 
-      <form onSubmit={(e) => { e.preventDefault(); f.submit() }} noValidate className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-4 sm:p-6">
+      <form onSubmit={(e) => { e.preventDefault(); void f.submit() }} noValidate className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-4 sm:p-6">
         <p className="text-sm text-ink-soft">
           All times are <span className="font-semibold text-ink">{zone}</span> ({f.timeZone}), whatever time zone you are in.
+          {!settings && ' Nothing is saved yet, so the form starts from the default schedule. Change what you need, then save.'}
         </p>
 
-        <div role="group" aria-label="Quick fill" className="flex flex-col gap-2 sm:flex-row">
-          <button type="button" onClick={f.fillRun} className={quiet}>
-            <CalendarClock className="h-4 w-4" aria-hidden="true" /> Next Wednesday 7:00 to 9:00 PM
-          </button>
-          <button type="button" onClick={f.fillCutoff} disabled={!f.canFillCutoff} className={quiet}>
-            <Clock className="h-4 w-4" aria-hidden="true" /> Cutoff 24h before start
-          </button>
+        <div role="group" aria-label="Quick fill" className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button onClick={f.fillRun}>
+              <CalendarClock className="h-4 w-4" aria-hidden="true" /> Next Wednesday, {QUICK_FILL_RUN.label}
+            </Button>
+            <Button onClick={f.fillCutoff} disabled={!f.canFillCutoff}>
+              <Clock className="h-4 w-4" aria-hidden="true" /> Cutoff 24h before start
+            </Button>
+          </div>
+          <p className="text-xs text-muted">The default schedule (when nothing is saved) is 8:00 to 10:00 PM.</p>
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
           <DateTimeField id="es-start" label="Event start" icon={Calendar} {...field('start')} />
           <DateTimeField id="es-end" label="Event end" icon={Calendar} {...field('end')} />
-          <DateTimeField id="es-open" label="RSVP opens" icon={Clock} hint="Leave empty to open right away." {...field('open')} />
+          <DateTimeField id="es-open" label="RSVP opens" icon={Clock} hint="Leave empty to open right away." clearable {...field('open')} />
           <DateTimeField id="es-cutoff" label="RSVP cutoff" icon={Clock} hint="RSVPs lock at this moment." {...field('cutoff')} />
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="es-capacity" className="text-sm font-semibold text-ink">Player capacity</label>
+          <Field
+            label="Player capacity"
+            error={f.errorFor('capacity')}
+            hint={waitlisted > 0 && confirmed ? (
+              <span className="text-warn">
+                {confirmed.count} players are in for {formatSessionDate(confirmed.sessionDate)}. With {f.values.capacity} spots, the last {waitlisted} move to the waitlist.
+              </span>
+            ) : undefined}
+          >
             <input
               id="es-capacity"
               type="number"
@@ -66,47 +85,37 @@ export const EventSettingsPanel: React.FC<EventSettingsPanelProps> = ({ settings
               value={f.values.capacity}
               onChange={(e) => f.setField('capacity', e.target.value)}
               onBlur={() => f.blur('capacity')}
-              aria-invalid={f.errorFor('capacity') ? true : undefined}
-              aria-describedby="es-capacity-msg"
-              className="min-h-11 w-full rounded-lg border border-line bg-ground px-3 py-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
+              className={inputClass}
             />
-            <div id="es-capacity-msg" aria-live="polite">
-              {f.errorFor('capacity') && <p className="text-sm text-brand-hover">{f.errorFor('capacity')}</p>}
-            </div>
-          </div>
+          </Field>
         </div>
 
-        <p role="status" aria-live="polite" className="sr-only">
+        <p role="status" aria-live="polite" className={f.submitted && f.errorCount > 0 ? 'text-sm font-semibold text-brand-hover' : 'sr-only'}>
           {f.submitted && f.errorCount > 0 ? `${f.errorCount} ${f.errorCount === 1 ? 'field needs' : 'fields need'} attention.` : ''}
         </p>
 
         {f.confirming && (
-          <div role="alert" className="flex flex-col gap-3 rounded-lg border border-brand bg-brand-soft p-4 text-sm text-ink">
+          <div role="alert" className="flex flex-col gap-3 rounded-lg border border-warn/50 bg-warn/10 p-4 text-sm text-ink">
             <p className="flex items-start gap-2 font-semibold">
-              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-brand-hover" aria-hidden="true" />
+              <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
               RSVPs are open right now. Saving this will close them immediately.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <button ref={confirmRef} type="button" onClick={() => void f.confirmSave()} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg bg-brand px-4 font-bold text-brand-ink hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-                Close RSVPs now
-              </button>
-              <button type="button" onClick={f.cancelConfirm} className={quiet}>Go back</button>
+              <Button ref={confirmRef} variant="danger" onClick={() => void f.confirmSave()}>Close RSVPs now</Button>
+              <Button onClick={f.cancelConfirm}>Go back</Button>
             </div>
           </div>
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          <button type="button" onClick={f.reset} disabled={!f.dirty || f.saving} className={quiet}>Discard changes</button>
-          <button
-            type="submit"
-            disabled={!f.dirty || f.saving || f.confirming}
-            className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-5 text-sm font-bold text-brand-ink hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {f.saving ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+          <Button onClick={f.reset} disabled={!f.dirty || f.saving}>Discard changes</Button>
+          <Button type="submit" variant="primary" busy={f.saving} disabled={!f.dirty || f.confirming}>
+            {!f.saving && <Save className="h-4 w-4" aria-hidden="true" />}
             {f.saving ? 'Saving…' : 'Save settings'}
-          </button>
+          </Button>
         </div>
       </form>
+      {dialog}
     </div>
   )
 }

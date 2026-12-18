@@ -1,13 +1,13 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { ClipboardList, Printer, QrCode as QrIcon, Tv } from 'lucide-react'
+import { buttonClass } from '@/components/ui/Button'
 import { CopyLinkButton } from '../CopyLinkButton'
 import { QrCode } from '../QrCode'
 
-const quiet =
-  'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover'
+const quiet = buttonClass({ variant: 'secondary', className: 'shrink-0' })
 
-/** Copy link, copy as text (for the group chat), a QR code to this page, TV mode and print. */
-export const ShareTools: React.FC<{ url: string; text: string; tvHref: string }> = ({ url, text, tvHref }) => {
+/** Copy link, copy as text (for the group chat), then the gym tools: a QR code, TV mode and print. */
+export function ShareTools({ url, text, tvHref }: { url: string; text: string; tvHref: string }) {
   const [qr, setQr] = useState(false)
   return (
     <section aria-labelledby="share-heading" className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 print:hidden">
@@ -15,11 +15,14 @@ export const ShareTools: React.FC<{ url: string; text: string; tvHref: string }>
       <div className="flex flex-wrap gap-2">
         <CopyLinkButton url={url} label="Copy link" />
         <CopyLinkButton url={text} label="Copy as text" copiedLabel="Courts copied" icon={ClipboardList} />
+      </div>
+      <h3 className="text-sm font-semibold text-ink-soft">For the gym</h3>
+      <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setQr((v) => !v)} aria-expanded={qr} className={quiet}>
           <QrIcon className="h-4 w-4" aria-hidden="true" /> {qr ? 'Hide QR code' : 'QR code'}
         </button>
-        <a href={tvHref} className={quiet}>
-          <Tv className="h-4 w-4" aria-hidden="true" /> TV mode
+        <a href={tvHref} target="_blank" rel="noopener" className={quiet}>
+          <Tv className="h-4 w-4" aria-hidden="true" /> TV mode<span className="sr-only"> (opens in a new tab)</span>
         </a>
         <button type="button" onClick={() => window.print()} className={quiet}>
           <Printer className="h-4 w-4" aria-hidden="true" /> Print

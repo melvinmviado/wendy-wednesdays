@@ -24,7 +24,7 @@ export const CareerTiles: React.FC<CareerTilesProps> = ({ career }) => {
         small
       />
       <Tile label="Podiums" value={`${podiumCount}`} hint={podiumCount === 0 ? 'None yet' : undefined} />
-      <Tile label="Avg points / session" value={avgPointsPerSession === null ? '–' : avgPointsPerSession.toFixed(1)} />
+      <Tile label="Average per week" value={avgPointsPerSession === null ? '–' : avgPointsPerSession.toFixed(1)} />
     </dl>
   )
 }

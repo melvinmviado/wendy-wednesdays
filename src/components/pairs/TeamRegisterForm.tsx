@@ -31,6 +31,7 @@ const field = 'w-full min-h-11 rounded-lg border border-line bg-ground px-3 text
 export function TeamRegisterForm(p: TeamRegisterFormProps) {
   const [partnerId, setPartnerId] = useState('')
   const meId = useId()
+  const whyId = useId()
 
   if (p.identity === 'signed-out' || p.identity === 'no-player') {
     const signedOut = p.identity === 'signed-out'
@@ -58,7 +59,7 @@ export function TeamRegisterForm(p: TeamRegisterFormProps) {
 
   return (
     <form aria-label="Register a team" onSubmit={submit} className={card}>
-      <h3 className="text-lg font-bold text-ink">Register your team</h3>
+      <h2 className="text-lg font-bold text-ink">Register your team</h2>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={meId} className="text-sm font-semibold text-ink-soft">Player 1 (you)</label>
         {p.identity === 'demo' ? (
@@ -73,9 +74,15 @@ export function TeamRegisterForm(p: TeamRegisterFormProps) {
         )}
       </div>
       <PartnerSelect label="Player 2 (your partner)" options={p.options} value={partnerId} onChange={setPartnerId} disabled={p.busy} />
-      {p.blocked && <p className="text-sm text-muted">{p.blocked}</p>}
-      {p.error && <p role="alert" className="text-sm font-semibold text-brand-hover">{p.error}</p>}
-      <button type="submit" disabled={!canSubmit} className={`${btnBrand} self-start`}>
+      <div id={whyId}>
+        {p.blocked ? (
+          <p className="text-sm text-muted">{p.blocked}</p>
+        ) : (
+          !chosen && <p className="text-sm text-muted">Pick your partner to register.</p>
+        )}
+        {p.error && <p role="alert" className="text-sm font-semibold text-brand-hover">{p.error}</p>}
+      </div>
+      <button type="submit" disabled={!canSubmit} aria-describedby={whyId} className={`${btnBrand} self-start`}>
         {p.busy ? <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> : <UserPlus className="h-4 w-4" aria-hidden="true" />}
         Register team
       </button>

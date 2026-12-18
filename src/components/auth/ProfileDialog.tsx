@@ -1,17 +1,15 @@
 import React, { useState } from 'react'
-import { AlertCircle, CheckCircle2, Loader2, LogOut, Mail, ShieldCheck, User as UserIcon } from 'lucide-react'
+import { AlertCircle, CheckCircle2, LogOut, User as UserIcon } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import { useAuth } from '../../context/AuthContext'
 import { useProfileEditor, type EditorResult } from '../../hooks/useProfileEditor'
-import {
-  AVATAR_OUTPUT_SIZE,
-  DISPLAY_NAME_MAX,
-  validateAvatarFile,
-  validateDisplayName,
-} from '../../utils/profileValidation'
-import { ModalShell, modalBtn, modalBtnQuiet } from '../admin/ModalShell'
+import { downscaleImage } from '../../utils/imageDownscale'
+import { AVATAR_INPUT_MAX_BYTES, AVATAR_OUTPUT_SIZE, AVATAR_TOO_LARGE, DISPLAY_NAME_MAX, validateAvatarType, validateDisplayName } from '../../utils/profileValidation'
+import { ModalShell } from '../admin/ModalShell'
 import { LazyPhotoCropModal } from '../results/LazyPhotoCropModal'
 import { AuthField } from './AuthField'
 import { AvatarEditor } from './AvatarEditor'
+import { ProfileDetails } from './ProfileDetails'
 
 interface ProfileDialogProps {
   onClose: () => void
@@ -20,29 +18,50 @@ interface ProfileDialogProps {
 
 type Notice = { ok: boolean; text: string } | null
 
-/** Edit your display name and photo; see your email and role; sign out. */
+const NoticeLine: React.FC<{ notice: Notice }> = ({ notice }) =>
+  notice && (
+    <p role={notice.ok ? 'status' : 'alert'} className="pl-4 border-l-2 border-brand text-sm text-ink flex items-center gap-2">
+      {notice.ok ? <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" aria-hidden="true" /> : <AlertCircle className="w-4 h-4 shrink-0 text-brand-hover" aria-hidden="true" />}
+      <span className="min-w-0 wrap-break-word">{notice.text}</span>
+    </p>
+  )
+
+/** Edit your display name and photo; see your email, account and leaderboard link; sign out. */
 export const ProfileDialog: React.FC<ProfileDialogProps> = ({ onClose, onSignOut }) => {
-  const { user, profile, isAdmin } = useAuth()
+  const { user, profile } = useAuth()
   const editor = useProfileEditor()
   const saved = profile?.displayName ?? ''
-  const [name, setName] = useState(saved || user?.email?.split('@')[0] || '')
+  // Never pre-filled from the email: a name that looks saved but isn't would mislead. It's the placeholder instead.
+  const [name, setName] = useState(saved)
   const [nameError, setNameError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<Notice>(null)
+  const [nameNotice, setNameNotice] = useState<Notice>(null)
+  const [photoNotice, setPhotoNotice] = useState<Notice>(null)
   const [cropFile, setCropFile] = useState<File | null>(null)
+  const [preparing, setPreparing] = useState(false)
 
-  const report = (r: EditorResult, success: string) => setNotice(r.ok ? { ok: true, text: success } : { ok: false, text: r.error })
+  const toNotice = (r: EditorResult, success: string): Notice => (r.ok ? { ok: true, text: success } : { ok: false, text: r.error })
 
-  const handlePick = (file: File) => {
-    const problem = validateAvatarFile(file)
-    if (problem) return setNotice({ ok: false, text: problem })
-    setNotice(null)
-    setCropFile(file) // crop first; the upload happens when the crop is confirmed
+  const handlePick = async (file: File) => {
+    const badType = validateAvatarType(file)
+    if (badType) return setPhotoNotice({ ok: false, text: badType })
+    setPhotoNotice(null)
+    let usable: File | null = file
+    if (file.size > AVATAR_INPUT_MAX_BYTES) {
+      setPreparing(true) // a big phone photo: shrink it here first
+      usable = await downscaleImage(file)
+      setPreparing(false)
+      if (!usable || usable.size > AVATAR_INPUT_MAX_BYTES) return setPhotoNotice({ ok: false, text: AVATAR_TOO_LARGE })
+    }
+    setCropFile(usable) // crop first; the upload happens when the crop is confirmed
   }
 
   const handleCropped = async (blob: Blob) => {
     setCropFile(null)
-    report(await editor.saveAvatar(blob), 'Photo updated.')
+    setPhotoNotice(toNotice(await editor.saveAvatar(blob), 'Photo updated.'))
   }
+
+  // AvatarEditor asks first, in place.
+  const handleRemove = async () => setPhotoNotice(toNotice(await editor.clearAvatar(), 'Photo removed.'))
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -50,7 +69,7 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({ onClose, onSignOut
     setNameError(problem)
     if (problem) return
     const result = await editor.saveName(name)
-    report(result, 'Name saved.')
+    setNameNotice(toNotice(result, 'Name saved.'))
     if (result.ok) setName(name.trim())
   }
 
@@ -58,18 +77,11 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({ onClose, onSignOut
   // The draft name lives here, so nothing is lost when this dialog comes back.
   if (cropFile) {
     return (
-      <LazyPhotoCropModal
-        file={cropFile}
-        title="Crop your photo"
-        saveLabel="Use photo"
-        outputSize={AVATAR_OUTPUT_SIZE}
-        cropShape="round"
-        onCancel={() => setCropFile(null)}
-        onConfirm={handleCropped}
-      />
+      <LazyPhotoCropModal file={cropFile} title="Crop your photo" saveLabel="Use photo" outputSize={AVATAR_OUTPUT_SIZE} cropShape="round" onCancel={() => setCropFile(null)} onConfirm={handleCropped} />
     )
   }
 
+  const emailName = user?.email?.split('@')[0] ?? ''
   const displayName = saved || user?.email || 'Player'
   const nameBusy = editor.busy === 'name'
   const unchanged = name.trim() === saved
@@ -77,60 +89,41 @@ export const ProfileDialog: React.FC<ProfileDialogProps> = ({ onClose, onSignOut
   return (
     <ModalShell title="Your profile" onClose={onClose}>
       <div className="mt-5 space-y-5">
-        <AvatarEditor
-          name={displayName}
-          avatarUrl={profile?.avatarUrl}
-          busy={editor.busy === 'avatar'}
-          onPick={handlePick}
-          onRemove={async () => report(await editor.clearAvatar(), 'Photo removed.')}
-        />
+        <div className="space-y-3">
+          <AvatarEditor name={displayName} avatarUrl={profile?.avatarUrl} busy={editor.busy === 'avatar' || preparing} onPick={(f) => void handlePick(f)} onRemove={() => void handleRemove()} />
+          <NoticeLine notice={photoNotice} />
+        </div>
 
         <form onSubmit={handleSaveName} noValidate className="space-y-3">
           <AuthField
             label="Display name"
             icon={UserIcon}
             value={name}
+            placeholder={emailName || 'Your name'}
             maxLength={DISPLAY_NAME_MAX}
             autoComplete="nickname"
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setName(e.target.value)
+              if (nameError) setNameError(null)
+            }}
             error={nameError}
-            disabled={nameBusy}
+            hint={`${name.trim().length}/${DISPLAY_NAME_MAX}${saved ? '' : ' · Not saved yet'}`}
+            readOnly={nameBusy}
           />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-muted">{name.trim().length}/{DISPLAY_NAME_MAX}</span>
-            <button type="submit" disabled={nameBusy || unchanged} className={`${modalBtn} bg-brand text-brand-ink hover:bg-brand-hover`}>
-              {nameBusy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
-              <span>{nameBusy ? 'Saving…' : 'Save name'}</span>
-            </button>
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" busy={nameBusy} disabled={unchanged}>
+              {nameBusy ? 'Saving…' : 'Save name'}
+            </Button>
           </div>
+          <NoticeLine notice={nameNotice} />
         </form>
 
-        {notice && (
-          <p role={notice.ok ? 'status' : 'alert'} className="pl-4 border-l-2 border-brand text-sm text-ink flex items-center gap-2">
-            {notice.ok ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-ok" aria-hidden="true" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0 text-brand-hover" aria-hidden="true" />
-            )}
-            <span className="min-w-0 wrap-break-word">{notice.text}</span>
-          </p>
-        )}
+        <ProfileDetails />
 
-        <dl className="text-sm border-t border-line pt-4 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="flex items-center gap-2 text-ink-soft"><Mail className="w-4 h-4" aria-hidden="true" /> Email</dt>
-            <dd className="text-ink truncate">{user?.email ?? 'Not set'}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <dt className="flex items-center gap-2 text-ink-soft"><ShieldCheck className="w-4 h-4" aria-hidden="true" /> Role</dt>
-            <dd className="text-ink">{isAdmin ? 'Admin' : 'Member'}</dd>
-          </div>
-        </dl>
-
-        <button type="button" onClick={() => { onSignOut(); onClose() }} className={`${modalBtnQuiet} w-full`}>
+        <Button block onClick={() => { onSignOut(); onClose() }}>
           <LogOut className="w-4 h-4" aria-hidden="true" />
           <span>Sign out</span>
-        </button>
+        </Button>
       </div>
     </ModalShell>
   )

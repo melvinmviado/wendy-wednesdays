@@ -3,6 +3,12 @@ import { getPodiumTeams } from './scoring'
 
 export const SEASON_WEEKS = 8
 
+/** A `?week=` value: a season week number (1..8), or null for anything else. */
+export const parseSeasonWeek = (raw: string | null): number | null => {
+  const n = raw ? Number(raw) : NaN
+  return Number.isInteger(n) && n >= 1 && n <= SEASON_WEEKS ? n : null
+}
+
 // One attended week for one player, as stored in weekly_scores
 export interface PlayerWeek {
   weekNumber: number

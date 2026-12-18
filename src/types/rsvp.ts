@@ -84,6 +84,9 @@ export interface AdminRsvpArgs {
 /** Shown when the database (or the UI hint) refuses an admin-only change. */
 export const ADMIN_ONLY_MESSAGE = 'Only admins can change the list.'
 
+/** PAIR_NIGHT as an admin reads it: their add tools fail the same way (RV013), but the fix is different. */
+export const ADMIN_PAIR_NIGHT_MESSAGE = 'This Wednesday is a Fixed Pairing Night, so individual RSVPs are off. Add teams in the Fixed Pairing teams panel instead.'
+
 /** A roster player an admin acts on. */
 export interface AdminRsvpTarget {
   id: string

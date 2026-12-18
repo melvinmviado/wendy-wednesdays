@@ -1,71 +1,71 @@
-import React, { useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { AlertTriangle, ArrowLeft, Armchair, CalendarClock, Loader2, Search } from 'lucide-react'
-import { courtBoardPath, publicBoardApi, type PublicBoardApi } from '@/lib/publicCourtBoard'
+import { useMemo, useState } from 'react'
+import { Armchair, Search } from 'lucide-react'
+import { courtBoardPath, publicBoardApi, type PublicBoardApi, type PublicSeat } from '@/lib/publicCourtBoard'
+import { localDateInZone } from '@/lib/datetime'
+import { useBoardMe } from '@/hooks/useBoardMe'
 import { usePublicCourtBoard } from '@/hooks/usePublicCourtBoard'
-import { boardAsText, filterView, findMine, groupBoard } from '@/utils/publicCourtView'
-import { formatSessionDate } from '@/utils/rsvpSchedule'
-import { WebsiteLogo } from '../WebsiteLogo'
+import { boardAsText, boardTiming, filterView, findMine, groupBoard, publicBoardErrorMessage } from '@/utils/publicCourtView'
+import { formatSessionDate, getSessionDate, SESSION_TIME_ZONE } from '@/utils/rsvpSchedule'
+import { Alert } from '@/components/ui/Alert'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { PublicTopNav } from '../PublicTopNav'
+import { BoardEmptyState } from './BoardEmptyState'
+import { BoardHeader } from './BoardHeader'
 import { PublicCourtCard, SeatName } from './PublicCourtCard'
 import { ShareTools } from './ShareTools'
+import { ThisIsMe } from './ThisIsMe'
 import { UpdatedLine } from './UpdatedLine'
 import { YourCourtBanner } from './YourCourtBanner'
 
 interface PublicCourtBoardProps {
   sessionDate: string
+  /** The signed-in user's claimed player. Without one, a visitor's "This is me" pick is used. */
   myPlayerId: string | null
   api?: PublicBoardApi
+  /** The clock (server-corrected when the page has it): decides whether this is an old run. */
+  now?: Date
+  /** The date is a Fixed Pairing Night, which never gets a board. */
+  pairNight?: boolean
 }
 
 /** The public Court Board (mobile first): your court, the courts top to bottom, alternates, sharing. */
-export const PublicCourtBoard: React.FC<PublicCourtBoardProps> = ({ sessionDate, myPlayerId, api = publicBoardApi }) => {
+export function PublicCourtBoard({ sessionDate, myPlayerId, api = publicBoardApi, now = new Date(), pairNight = false }: PublicCourtBoardProps) {
   const { board, loading, error, updatedAt, live, refetch } = usePublicCourtBoard(sessionDate, api)
+  const boardMe = useBoardMe()
   const [query, setQuery] = useState('')
   const view = useMemo(() => groupBoard(board?.seats ?? []), [board])
-  const mine = findMine(view, myPlayerId)
+  const picked = myPlayerId ? null : boardMe.me
+  const meId = myPlayerId ?? picked?.id ?? null
+  const mine = findMine(view, meId)
   const filtered = useMemo(() => filterView(view, query), [view, query])
+  const matchSeats = useMemo(
+    () => [...view.courts.flatMap((c) => c.seats), ...view.alternates].filter((s): s is PublicSeat => !!s && filtered.matches.has(s.playerId)),
+    [view, filtered],
+  )
   const url = `${window.location.origin}${courtBoardPath(sessionDate)}`
   const day = formatSessionDate(sessionDate)
+  const current = getSessionDate(now)
+  const timing = boardTiming(sessionDate, current)
   const courts = filtered.view.courts
   const total = view.courts.length
+  const stale = !!error && !!board
 
   return (
     <div className="min-h-screen bg-ground text-ink">
-      <nav aria-label="Main" className="sticky top-0 z-30 w-full border-b border-line bg-ground print:hidden">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-3 px-4 text-sm sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <WebsiteLogo size="sm" />
-            <span className="hidden font-bold text-ink sm:inline">Wendy Wednesdays</span>
-          </div>
-          <Link to="/" className="inline-flex min-h-10 items-center gap-1.5 text-ink-soft transition-colors hover:text-ink">
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Leaderboard
-          </Link>
-        </div>
-      </nav>
-      {board && mine && <YourCourtBanner mine={mine} />}
+      <PublicTopNav className="print:hidden" />
+      {board && mine && <YourCourtBanner mine={mine} onClear={picked ? boardMe.clear : undefined} />}
 
       <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6 print:max-w-none print:gap-2 print:p-0">
-        <header>
-          <h1 className="text-4xl font-black tracking-tight text-ink print:text-2xl">Courts</h1>
-          <p className="text-ink-soft">{day}</p>
-        </header>
+        <BoardHeader day={day} timing={timing} tonight={current === localDateInZone(now, SESSION_TIME_ZONE)} staleSince={stale ? updatedAt : null} />
 
         {loading ? (
-          <p role="status" className="flex items-center gap-2 text-ink-soft">
-            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading the courts…
-          </p>
+          <LoadingState label="Loading the courts…" className="justify-start" />
         ) : error && !board ? (
-          <div role="alert" className="flex items-start gap-3 rounded-xl border border-brand bg-brand-soft p-4 text-sm">
-            <AlertTriangle className="h-5 w-5 shrink-0 text-brand-hover" aria-hidden="true" />
-            <p className="flex-1">Couldn't load the courts. {error.message}</p>
-            <button type="button" onClick={() => void refetch()} className="min-h-11 cursor-pointer rounded-lg border border-line px-3 font-semibold hover:bg-raised">Try again</button>
-          </div>
+          <Alert tone="error" title="Couldn't load the courts." onRetry={() => void refetch()}>
+            {publicBoardErrorMessage(error.code)}
+          </Alert>
         ) : !board ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-8 text-center">
-            <CalendarClock className="h-8 w-8 text-muted" aria-hidden="true" />
-            <p className="text-lg font-bold text-ink">Courts are posted once RSVP closes and the organizer publishes.</p>
-            <p className="text-sm text-ink-soft">This page updates by itself: keep it open.</p>
-          </div>
+          <BoardEmptyState sessionDate={sessionDate} timing={timing} pairNight={pairNight} />
         ) : (
           <>
             <div className="relative print:hidden">
@@ -76,12 +76,24 @@ export const PublicCourtBoard: React.FC<PublicCourtBoardProps> = ({ sessionDate,
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Find a player"
                 aria-label="Find a player by name"
-                className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 pl-9 text-base text-ink placeholder:text-muted"
+                className="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 pl-9 text-base text-ink placeholder:text-muted"
               />
               <p role="status" aria-live="polite" className="sr-only">
                 {query.trim() ? `${filtered.matches.size} ${filtered.matches.size === 1 ? 'player' : 'players'} found` : ''}
               </p>
             </div>
+            {!myPlayerId && (
+              <ThisIsMe
+                matches={query.trim() ? matchSeats : []}
+                picked={picked}
+                pickedOnBoard={!!mine}
+                onPick={(m) => {
+                  boardMe.pick(m)
+                  setQuery('')
+                }}
+                onClear={boardMe.clear}
+              />
+            )}
 
             <section aria-labelledby="courts-heading">
               <h2 id="courts-heading" className="sr-only">Courts, top to bottom</h2>
@@ -92,14 +104,14 @@ export const PublicCourtBoard: React.FC<PublicCourtBoardProps> = ({ sessionDate,
                   {view.alternates.length ? 'Not enough players for a full court of four.' : 'Nobody is on the courts for this run.'}
                 </p>
               ) : (
-                <ol className="flex flex-col gap-3 print:grid print:grid-cols-3 print:gap-2">
+                <ol className="flex flex-col gap-3 md:grid md:grid-cols-2 print:grid print:grid-cols-3 print:gap-2">
                   {courts.map((court) => (
                     <PublicCourtCard
                       key={court.position}
                       court={court}
                       edge={total > 1 && court.position === view.courts[0].position ? 'TOP' : total > 1 && court.position === view.courts[total - 1].position ? 'BOTTOM' : null}
                       mine={mine?.kind === 'court' && mine.court.position === court.position}
-                      myPlayerId={myPlayerId}
+                      myPlayerId={meId}
                       matches={filtered.matches}
                     />
                   ))}
@@ -110,12 +122,12 @@ export const PublicCourtBoard: React.FC<PublicCourtBoardProps> = ({ sessionDate,
             {filtered.view.alternates.length > 0 && (
               <section aria-labelledby="alternates-heading" className="rounded-2xl border border-dashed border-line bg-surface p-4 print:break-inside-avoid print:p-2">
                 <h2 id="alternates-heading" className="mb-2 flex items-center gap-2 text-lg font-bold text-ink">
-                  <Armchair className="h-5 w-5 text-muted" aria-hidden="true" /> Sitting out / alternates
+                  <Armchair className="h-5 w-5 text-muted" aria-hidden="true" /> Sitting out
                 </h2>
-                <ul className="grid gap-2 min-[420px]:grid-cols-2 print:grid-cols-4 print:gap-0.5">
+                <ul className="grid gap-2 min-[420px]:grid-cols-2 md:grid-cols-4 print:grid-cols-4 print:gap-0.5">
                   {filtered.view.alternates.map((s) => (
                     <li key={s.playerId} className="flex min-h-11 items-center gap-2 text-ink print:min-h-0 print:text-sm">
-                      <SeatName seat={s} me={s.playerId === myPlayerId} match={filtered.matches.has(s.playerId)} />
+                      <SeatName seat={s} me={s.playerId === meId} match={filtered.matches.has(s.playerId)} />
                     </li>
                   ))}
                 </ul>
@@ -125,7 +137,7 @@ export const PublicCourtBoard: React.FC<PublicCourtBoardProps> = ({ sessionDate,
             <ShareTools url={url} text={boardAsText(view, `Courts, ${day}`, url)} tvHref={`${courtBoardPath(sessionDate)}?tv=1`} />
           </>
         )}
-        <UpdatedLine updatedAt={updatedAt} live={live} stale={!!error && !!board} />
+        <UpdatedLine updatedAt={updatedAt} live={live} stale={stale} />
       </main>
     </div>
   )

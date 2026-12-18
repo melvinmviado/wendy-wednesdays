@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { createDemoRsvpApi } from '../data/rsvpDemo'
 import { resetDeviceMemory } from '../data/rsvpDevice'
-import { RsvpError, type RsvpApi } from '../types/rsvp'
+import { ADMIN_PAIR_NIGHT_MESSAGE, RsvpError, type RsvpApi } from '../types/rsvp'
 import { useRsvp } from './useRsvp'
 
 const players = Array.from({ length: 30 }, (_, i) => ({ id: `p${i + 1}`, name: `Player ${i + 1}` }))
@@ -156,6 +156,14 @@ describe('useRsvpAdmin', () => {
     expect(res).toMatchObject({ ok: true, data: { changed: true, status: 'in', position: 12 } })
     expect(result.current).toMatchObject({ inCount: 12, myStatus: null })
     expect(result.current.roster.find((e) => e.playerId === 'p20')).toMatchObject({ status: 'in', position: 12 })
+  })
+
+  it('words a Fixed Pairing Night refusal for the admin', async () => {
+    const { api, result } = await setup()
+    vi.spyOn(api, 'adminAddRsvp').mockRejectedValue({ code: 'RV013', message: 'pair night' })
+    let res
+    await act(async () => { res = await result.current.adminAddRsvp(p20) })
+    expect(res).toMatchObject({ ok: false, error: { code: 'PAIR_NIGHT', message: ADMIN_PAIR_NIGHT_MESSAGE } })
   })
 
   it('is idempotent: adding someone already in changes nothing', async () => {

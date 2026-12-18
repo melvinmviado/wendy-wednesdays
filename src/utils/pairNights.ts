@@ -53,6 +53,13 @@ export function defaultPairNight(nights: PairNight[], now: Date): PairNight | nu
   return [...nights].sort(byDate).find((n) => now.getTime() < n.eventEndAt.getTime()) ?? null
 }
 
+/**
+ * The break's first night has come (`today` = Toronto "YYYY-MM-DD"). The banner shows two weeks
+ * earlier, but the season is only "paused" from that night on (RV-P-07).
+ */
+export const breakStarted = (hb: HolidayBreak | null | undefined, today: string): boolean =>
+  !!hb && hb.dates.length > 0 && today >= hb.dates[0]
+
 export interface HolidayBreak {
   /** The non-counting nights, YYYY-MM-DD, in order. */
   dates: string[]

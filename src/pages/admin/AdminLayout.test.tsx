@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { AppRoutes } from '../../AppRoutes'
 import { AuthContext } from '../../context/authContextInstance'
@@ -51,32 +52,63 @@ describe('admin guard', () => {
 describe('admin pages', () => {
   const admin = auth({ isAdmin: true })
 
-  it('dashboard lists the groups as links, with live badges and no back link', async () => {
+  it('dashboard lists the groups as links, with live badges', async () => {
     renderAt('/admin', admin)
     expect(await screen.findByRole('heading', { name: 'Admin dashboard' }, LAZY)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Weekly event/ })).toHaveAttribute('href', '/admin/event')
-    expect(screen.getByRole('link', { name: /Players/ })).toHaveAttribute('href', '/admin/players')
-    expect(screen.getByRole('link', { name: /Court assignments/ })).toHaveAttribute('href', '/admin/courts')
-    expect(screen.getByRole('link', { name: /Event setup/ })).toHaveAttribute('href', '/admin/setup')
-    expect(screen.getByText('5/12 in')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /Admin dashboard/ })).not.toBeInTheDocument()
+    const cards = within(screen.getByRole('list', { name: 'Admin tasks' }))
+    expect(cards.getByRole('link', { name: /Weekly event/ })).toHaveAttribute('href', '/admin/event')
+    expect(cards.getByRole('link', { name: /Players/ })).toHaveAttribute('href', '/admin/players')
+    expect(cards.getByRole('link', { name: /Court assignments/ })).toHaveAttribute('href', '/admin/courts')
+    expect(cards.getByRole('link', { name: /Event setup/ })).toHaveAttribute('href', '/admin/setup')
+    expect(await cards.findByText('5/12 in')).toBeInTheDocument() // once the pair nights have loaded
+    expect(screen.getByRole('heading', { name: 'At a glance' })).toBeInTheDocument()
   })
 
   it.each([
-    ['/admin/event', 'Weekly event', 'RSVP list'],
-    ['/admin/setup', 'Event setup', 'Settings panel'],
-    ['/admin/results', 'Enter weekly results', 'Weekly entry'],
-    ['/admin/events', 'Event dates & RSVP', 'Settings panel'],
-  ])('%s renders its task under the shared header with a back link', async (path, title, body) => {
+    ['/admin', 'Admin dashboard', 'Dashboard'],
+    ['/admin/event', 'Weekly event', 'Weekly event'],
+    ['/admin/players', 'Players', 'Players'],
+    ['/admin/courts', 'Court assignments', 'Courts'],
+    ['/admin/setup', 'Event setup', 'Setup'],
+    ['/admin/results', 'Enter weekly results', 'Weekly event'],
+    ['/admin/events', 'Event dates & RSVP', 'Setup'],
+    ['/admin/claims', 'Player name claims', 'Players'],
+  ])('%s is titled "%s" and marks %s as the current section', async (path, title, section) => {
     renderAt(path, admin)
-    expect(await screen.findByRole('heading', { name: title }, LAZY)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: title }, LAZY)).toBeInTheDocument()
+    expect(document.title).toBe(`${title} · Admin · Wendy Wednesdays`)
+    const nav = within(screen.getByRole('navigation', { name: 'Admin sections' }))
+    expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual(['Dashboard', 'Weekly event', 'Players', 'Courts', 'Setup'])
+    const current = nav.getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page')
+    expect(current.map((l) => l.textContent)).toEqual([section])
+    expect(nav.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/admin')
+  })
+
+  it.each([
+    ['/admin/event', 'RSVP list'],
+    ['/admin/setup', 'Settings panel'],
+    ['/admin/results', 'Weekly entry'],
+    ['/admin/events', 'Settings panel'],
+  ])('%s renders its task under the shared header', async (path, body) => {
+    renderAt(path, admin)
     expect(await screen.findByText(body, undefined, LAZY)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Admin dashboard/ })).toHaveAttribute('href', '/admin')
+    expect(screen.getByRole('link', { name: /Leaderboard/ })).toHaveAttribute('href', '/')
+  })
+
+  it('moves focus to the new page heading on navigation, not on the first load', async () => {
+    renderAt('/admin', admin)
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Admin dashboard' }, LAZY)
+    expect(h1).not.toHaveFocus()
+    const nav = within(screen.getByRole('navigation', { name: 'Admin sections' }))
+    await userEvent.click(nav.getByRole('link', { name: 'Setup' }))
+    expect(await screen.findByText('Settings panel', undefined, LAZY)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Event setup' })).toHaveFocus())
   })
 
   it('shows a not-found state for an unknown admin path', async () => {
     renderAt('/admin/nope', admin)
     expect(await screen.findByText(/no admin page at this address/i, undefined, LAZY)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to the admin dashboard' })).toHaveAttribute('href', '/admin')
+    expect(document.title).toBe('Page not found · Admin · Wendy Wednesdays')
   })
 })

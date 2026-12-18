@@ -1,14 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react'
-import { Link } from 'react-router'
-import { AlertTriangle, LayoutGrid, Loader2 } from 'lucide-react'
 import { courtBoardApi, type CourtBoardApi } from '@/lib/courtBoard'
 import type { CourtAssignmentsApi } from '@/lib/courtSettings'
+import { Alert } from '@/components/ui/Alert'
+import { LoadingState } from '@/components/ui/LoadingState'
 import { useCourtBoardEditor } from '@/hooks/useCourtBoardEditor'
 import type { ToastApi } from '@/hooks/useToasts'
-import { formatSessionDate } from '@/utils/rsvpSchedule'
-import { ADMIN_ROUTES } from '@/pages/admin/adminRoutes'
+import { getScheduleTimestamps } from '@/utils/rsvpSchedule'
 import { ActivityDrawer } from './ActivityDrawer'
 import { BoardHeader } from './BoardHeader'
+import { EmptyBoard } from './EmptyBoard'
 import { useCanDrag } from './boardDnd'
 import { CourtCard, type BoardControls } from './CourtCard'
 import { SeatPicker } from './SeatPicker'
@@ -21,12 +21,19 @@ interface CourtBoardEditorProps {
   toast: ToastApi['push']
   api?: CourtBoardApi
   generate?: CourtAssignmentsApi['generate']
+  /** The run's RSVP cutoff (the empty board's Generate now opens then). Defaults to the built-in schedule. */
+  lockAt?: Date
+  /** The server-corrected clock, when the page has one. */
+  now?: Date
+  /** Court settings for the empty board's Generate now (tests inject one). */
+  settingsApi?: CourtAssignmentsApi
+  databaseReady?: boolean
 }
 
-const retryBtn = 'min-h-11 cursor-pointer rounded-lg border border-line px-3 font-semibold hover:bg-raised'
-
 /** The admin court assignment editor for one run: courts top to bottom, then the tray. */
-export const CourtBoardEditor: React.FC<CourtBoardEditorProps> = ({ sessionDate, timeZone, toast, api = courtBoardApi, generate }) => {
+export const CourtBoardEditor: React.FC<CourtBoardEditorProps> = ({
+  sessionDate, timeZone, toast, api = courtBoardApi, generate, lockAt, now, settingsApi, databaseReady,
+}) => {
   const e = useCourtBoardEditor(sessionDate, { toast, api, generate })
   const draggable = useCanDrag()
   const [activityOpen, setActivityOpen] = useState(false)
@@ -37,32 +44,21 @@ export const CourtBoardEditor: React.FC<CourtBoardEditorProps> = ({ sessionDate,
   const duplicateIds = useMemo(() => new Set(e.issues.duplicates.map((p) => p.id)), [e.issues])
   const selected = entries?.find((x) => x.id === e.selectedId) ?? null
 
-  if (e.loading) {
-    return (
-      <p role="status" className="flex items-center gap-2 text-ink-soft">
-        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading the board…
-      </p>
-    )
-  }
+  if (e.loading) return <LoadingState label="Loading the board…" />
   if (!e.board) {
     return e.error ? (
-      <div role="alert" className="flex items-start gap-3 rounded-xl border border-brand bg-brand-soft p-4 text-sm text-ink">
-        <AlertTriangle className="h-5 w-5 shrink-0 text-brand-hover" aria-hidden="true" />
-        <div className="flex-1">
-          <p className="font-semibold">Couldn't load the board.</p>
-          <p className="text-ink-soft">{e.error.message}</p>
-        </div>
-        <button type="button" onClick={() => void e.refetch(true)} className={retryBtn}>Try again</button>
-      </div>
+      <Alert tone="error" title="Couldn't load the board." onRetry={() => void e.refetch(true)}>{e.error.message}</Alert>
     ) : (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-line bg-surface p-6 text-center">
-        <LayoutGrid className="h-8 w-8 text-muted" aria-hidden="true" />
-        <p className="font-semibold text-ink">No board for {formatSessionDate(sessionDate)} yet.</p>
-        <p className="text-sm text-ink-soft">
-          It is generated a few minutes after RSVPs close, or with Generate now in{' '}
-          <Link to={ADMIN_ROUTES.setup} className="font-semibold text-ink underline underline-offset-2">Event setup</Link>.
-        </p>
-      </div>
+      <EmptyBoard
+        sessionDate={sessionDate}
+        timeZone={timeZone}
+        lockAt={lockAt ?? getScheduleTimestamps(sessionDate).cutoffAt}
+        now={now ?? new Date()}
+        toast={toast}
+        onGenerated={() => e.refetch(true)}
+        api={settingsApi}
+        databaseReady={databaseReady}
+      />
     )
   }
 
@@ -76,15 +72,15 @@ export const CourtBoardEditor: React.FC<CourtBoardEditorProps> = ({ sessionDate,
         issues={e.issues}
         publishing={e.publishing}
         regenerating={e.regenerating}
+        timeZone={timeZone}
         onPublish={(publish) => void e.setPublished(publish)}
         onRegenerate={e.regenerate}
         onActivity={() => setActivityOpen(true)}
       />
       {e.error && (
-        <p role="alert" className="flex items-center gap-2 text-sm text-brand-hover">
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" /> Couldn't refresh the board: {e.error.message}
-          <button type="button" onClick={() => void e.refetch(true)} className="cursor-pointer font-semibold underline">Try again</button>
-        </p>
+        <Alert tone="warning" title="Couldn't refresh the board. It may be out of date." onRetry={() => void e.refetch(true)}>
+          {e.error.message}
+        </Alert>
       )}
       <p className="text-sm text-ink-soft">
         Tap a player, then another player to swap them{draggable ? ', or drag one onto another' : ''}. Changes save as you go.

@@ -1,11 +1,14 @@
 import React, { useEffect, useId, useRef } from 'react'
-import { CalendarCheck, Loader2 } from 'lucide-react'
+import { CalendarCheck, ListOrdered } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import type { RsvpError, RsvpIdentity } from '../../types/rsvp'
 import { formatSessionDate } from '../../utils/rsvpSchedule'
 
 interface RsvpConfirmPanelProps {
   identity: RsvpIdentity
   sessionDate: string | null
+  /** Set when the run is full: the question is about the waitlist, never a spot. */
+  waitlist?: { capacity: number; joinNumber: number } | null
   /** The write is in flight: both buttons are off, so a double tap cannot send it twice. */
   busy: boolean
   error: RsvpError | null
@@ -13,19 +16,22 @@ interface RsvpConfirmPanelProps {
   onCancel: () => void
   /** The server said the typed guest name is really this player: confirm as them instead. */
   onUseSuggestion: (identity: RsvpIdentity) => void
+  /** "Not Jordan? Change name": back to the name picker (on a shared phone). */
+  onChangeName?: () => void
 }
-
-const btn = 'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50'
 
 /**
  * "Add Jordan to the Wed, Nov 25 run?" shown inside the Who's Playing sheet, so it shares the sheet's
- * focus trap, scroll lock and focus restore. Cancel gets the focus, so a stray Enter never confirms.
+ * focus trap, scroll lock and focus restore. A group, not a nested dialog. Cancel gets the focus, so a
+ * stray Enter never confirms.
  */
-export const RsvpConfirmPanel: React.FC<RsvpConfirmPanelProps> = ({ identity, sessionDate, busy, error, onConfirm, onCancel, onUseSuggestion }) => {
+export const RsvpConfirmPanel: React.FC<RsvpConfirmPanelProps> = ({ identity, sessionDate, waitlist, busy, error, onConfirm, onCancel, onUseSuggestion, onChangeName }) => {
   const titleId = useId()
   const bodyId = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
   const name = identity.name.trim()
+  const run = sessionDate ? formatSessionDate(sessionDate) : 'next'
+  const Icon = waitlist ? ListOrdered : CalendarCheck
 
   useEffect(() => {
     // The sheet's own focus effect runs after this one on first open, so wait a tick to win.
@@ -33,14 +39,30 @@ export const RsvpConfirmPanel: React.FC<RsvpConfirmPanelProps> = ({ identity, se
   }, [])
 
   return (
-    <section role="alertdialog" aria-labelledby={titleId} aria-describedby={bodyId} className="flex flex-col gap-4 border-b border-line p-4">
+    <section role="group" aria-labelledby={titleId} aria-describedby={bodyId} className="flex flex-col gap-4 border-b border-line p-4">
       <div className="flex items-start gap-3">
-        <CalendarCheck className="mt-0.5 h-6 w-6 shrink-0 text-brand-hover" aria-hidden="true" />
+        <Icon className="mt-0.5 h-6 w-6 shrink-0 text-brand-hover" aria-hidden="true" />
         <div className="min-w-0">
-          <h3 id={titleId} className="text-lg font-black text-ink">Confirm your RSVP</h3>
-          <p id={bodyId} className="mt-1 text-base text-ink-soft [overflow-wrap:anywhere]">
-            Add <strong className="font-bold text-ink">{name}</strong> to the {sessionDate ? formatSessionDate(sessionDate) : 'next'} run?
-          </p>
+          <h3 id={titleId} className="text-lg font-black text-ink">{waitlist ? 'Join the waitlist?' : 'Confirm your RSVP'}</h3>
+          <div id={bodyId} className="mt-1 text-base text-ink-soft [overflow-wrap:anywhere]">
+            {waitlist ? (
+              <>
+                <p>
+                  The run is full ({waitlist.capacity}/{waitlist.capacity}). Add <strong className="font-bold text-ink">{name}</strong> as #{waitlist.joinNumber} on the waitlist?
+                </p>
+                <p className="mt-1 text-sm">If someone cancels, you move up automatically. Check back before Wednesday.</p>
+              </>
+            ) : (
+              <p>
+                Add <strong className="font-bold text-ink">{name}</strong> to the {run} run?
+              </p>
+            )}
+          </div>
+          {onChangeName && (
+            <button type="button" onClick={onChangeName} disabled={busy} className="mt-1 min-h-11 cursor-pointer text-sm font-semibold text-ink underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
+              Not {name}? Change name
+            </button>
+          )}
         </div>
       </div>
 
@@ -48,25 +70,23 @@ export const RsvpConfirmPanel: React.FC<RsvpConfirmPanelProps> = ({ identity, se
         <div role="alert" className="flex flex-col items-start gap-2 text-sm text-brand-hover [overflow-wrap:anywhere]">
           <p>{error.message}</p>
           {error.suggestion && (
-            <button
-              type="button"
+            <Button
               disabled={busy}
               onClick={() => error.suggestion && onUseSuggestion({ kind: 'player', playerId: error.suggestion.playerId, name: error.suggestion.name })}
-              className="min-h-11 cursor-pointer rounded-lg border border-line bg-raised px-4 font-semibold text-ink hover:bg-surface disabled:opacity-50"
             >
               Yes, I'm {error.suggestion.name}
-            </button>
+            </Button>
           )}
         </div>
       )}
 
       <div className="flex gap-2">
-        <button ref={cancelRef} type="button" onClick={onCancel} disabled={busy} className={`${btn} border border-line bg-surface text-ink hover:bg-raised`}>
+        <Button ref={cancelRef} onClick={onCancel} disabled={busy} className="flex-1 font-bold">
           Cancel
-        </button>
-        <button type="button" onClick={onConfirm} disabled={busy} className={`${btn} bg-brand text-brand-ink hover:bg-brand-hover`}>
-          {busy && <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />} Confirm RSVP
-        </button>
+        </Button>
+        <Button variant="primary" onClick={onConfirm} busy={busy} className="flex-1 font-bold">
+          {waitlist ? 'Join waitlist' : 'Confirm RSVP'}
+        </Button>
       </div>
     </section>
   )

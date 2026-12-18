@@ -1,23 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, UserPlus } from 'lucide-react'
+import { ShieldAlert, UserPlus } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import type { useAdminRsvpPanel } from '../../hooks/useAdminRsvpPanel'
 import type { PlayerScore } from '../../types/leaderboard'
 import { AdminAddGuestForm } from './AdminAddGuestForm'
 import { AdminAddPlayerPicker } from './AdminAddPlayerPicker'
+import { RsvpAdminNotice } from './RsvpAdminNotice'
 
 interface RsvpAdminToolsProps {
   panel: ReturnType<typeof useAdminRsvpPanel>
   candidates: PlayerScore[]
   busy: boolean
+  /** The cutoff has passed: players can't change their RSVP, admins still can. */
+  closedForPlayers?: boolean
 }
 
 type Mode = 'player' | 'guest' | null
 
-const openBtn =
-  'inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-raised px-4 text-sm font-bold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50'
-
 /** Admin-only strip above the list: the Add player / Add guest controls and the outcome of the last change. */
-export const RsvpAdminTools: React.FC<RsvpAdminToolsProps> = ({ panel, candidates, busy }) => {
+export const RsvpAdminTools: React.FC<RsvpAdminToolsProps> = ({ panel, candidates, busy, closedForPlayers = false }) => {
   const [mode, setMode] = useState<Mode>(null)
   const lastMode = useRef<Exclude<Mode, null>>('player')
   const playerRef = useRef<HTMLButtonElement>(null)
@@ -45,32 +46,30 @@ export const RsvpAdminTools: React.FC<RsvpAdminToolsProps> = ({ panel, candidate
 
   return (
     <section aria-label="Manage the list" className="flex flex-col gap-3 border-b border-line p-4">
+      {closedForPlayers && (
+        <p className="flex items-start gap-2 text-sm text-ink-soft">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+          <span>
+            <span className="font-semibold text-ink">Admin override: RSVPs are closed for players.</span> You can still change the
+            list; changes after the board is made show up as warnings on the court board.
+          </span>
+        </p>
+      )}
       {mode === 'player' ? (
         <AdminAddPlayerPicker candidates={candidates} busy={busy} onAdd={add} onClose={close} />
       ) : mode === 'guest' ? (
         <AdminAddGuestForm busy={busy} onAdd={addGuest} onClose={close} />
       ) : (
         <div className="flex gap-2">
-          <button ref={playerRef} type="button" disabled={busy} onClick={() => openMode('player')} className={openBtn}>
+          <Button ref={playerRef} disabled={busy} onClick={() => openMode('player')} className="flex-1">
             <UserPlus className="h-5 w-5" aria-hidden="true" /> Add player
-          </button>
-          <button ref={guestRef} type="button" disabled={busy} onClick={() => openMode('guest')} className={openBtn}>
+          </Button>
+          <Button ref={guestRef} disabled={busy} onClick={() => openMode('guest')} className="flex-1">
             <UserPlus className="h-5 w-5" aria-hidden="true" /> Add guest
-          </button>
+          </Button>
         </div>
       )}
-      {/* Both live regions stay mounted so a message is announced when it appears. */}
-      <p role="status" aria-live="polite" className={notice?.kind === 'success' ? 'flex items-center gap-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]' : 'sr-only'}>
-        {notice?.kind === 'success' && (
-          <>
-            <Check className="h-4 w-4 shrink-0 text-ok" aria-hidden="true" />
-            {notice.text}
-          </>
-        )}
-      </p>
-      <div role="alert" className={notice?.kind === 'error' ? 'text-sm text-brand-hover [overflow-wrap:anywhere]' : 'sr-only'}>
-        {notice?.kind === 'error' && notice.text}
-      </div>
+      <RsvpAdminNotice notice={notice} />
     </section>
   )
 }

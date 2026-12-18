@@ -9,7 +9,7 @@ export const SavedSettingsSummary: React.FC<{ settings: EventSettings | null; no
   if (!settings) {
     return (
       <section aria-labelledby="saved-heading" className="rounded-xl border border-line bg-surface p-4">
-        <h2 id="saved-heading" className="text-sm font-bold text-ink">Currently saved</h2>
+        <h3 id="saved-heading" className="text-sm font-bold text-ink">Currently saved</h3>
         <p className="mt-1 text-sm text-ink-soft">
           Nothing yet, so the default schedule applies: Wednesdays 8:00 to 10:00 PM, RSVPs close Tuesday 8:00 PM (24 hours before), {CAPACITY} players
           ({zoneGenericName(SESSION_TIME_ZONE)}).
@@ -21,7 +21,7 @@ export const SavedSettingsSummary: React.FC<{ settings: EventSettings | null; no
   const tz = settings.timezone
   return (
     <section aria-labelledby="saved-heading" className="rounded-xl border border-line bg-surface p-4">
-      <h2 id="saved-heading" className="text-sm font-bold text-ink">Currently saved</h2>
+      <h3 id="saved-heading" className="text-sm font-bold text-ink">Currently saved</h3>
       <dl className="mt-2 grid gap-2 text-sm text-ink-soft">
         <div className="flex items-start gap-2">
           <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />

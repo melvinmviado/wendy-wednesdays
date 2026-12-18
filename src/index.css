@@ -22,10 +22,12 @@
     --color-surface: #fff;
     --color-raised: #eee;
     --color-line: #777;
+    --color-line-strong: #555;
     --color-ink: #000;
     --color-ink-soft: #222;
     --color-muted: #444;
     --color-brand: #000;
+    --color-brand-strong: #000;
     --color-brand-ink: #fff;
     --color-brand-soft: #eee;
   }

@@ -10,7 +10,7 @@ import {
   type RsvpRosterEntry,
   type RsvpServerState,
 } from '../types/rsvp'
-import { toRsvpError } from '../utils/rsvpErrors'
+import { toAdminRsvpError } from '../utils/rsvpErrors'
 import { cleanGuestName } from '../utils/guestName'
 import { applyAdminAddGuest, applyAdminRenameGuestRoster, applyAdminOptimistic, applyAdminOptimisticRoster, applyOptimisticRoster, applyAdminRemoveGuest, applyAdminRemoveGuestRoster } from '../utils/rsvpState'
 import type { useRsvpSync } from './useRsvpSync'
@@ -83,7 +83,7 @@ export function useRsvpAdmin({ api, sync, isAdmin }: Args) {
         setAdminBusy(false)
         setServer(before.server) // roll back
         setRoster(before.roster)
-        const error = toRsvpError(e)
+        const error = toAdminRsvpError(e) // admin wording, e.g. for a Fixed Pairing Night
         if (error.code === 'BAD_REQUEST') void refresh(true) // the run we were showing is no longer open
         return fail(error)
       }

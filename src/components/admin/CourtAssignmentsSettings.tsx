@@ -1,32 +1,41 @@
 import React, { useEffect, useState } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { useNavigate } from 'react-router'
 import type { EventSettings } from '@/lib/eventSettings'
 import { isSupabaseConfigured } from '@/lib/supabase'
+import { adminCourtsHref } from '@/components/courts/courtLinks'
+import { Alert } from '@/components/ui/Alert'
+import { LoadingState } from '@/components/ui/LoadingState'
 import { useCourtSettings } from '@/hooks/useCourtSettings'
+import type { ToastOptions } from '@/hooks/useToasts'
 import { formatSessionDate, getScheduleTimestamps, getSessionDate, getSessionTimeZone } from '@/utils/rsvpSchedule'
 import { CourtRangeForm } from './CourtRangeForm'
 import { GenerateBoardSection } from './GenerateBoardSection'
 
 interface CourtAssignmentsSettingsProps {
   eventSettings: EventSettings | null
-  toast: (kind: 'success' | 'error', message: string) => void
+  toast: (kind: 'success' | 'error', message: string, options?: ToastOptions) => unknown
   /** Fixed Pairing Nights: no board is generated for them (the cron job skips them too). */
   pairNightDates?: string[]
+  /** The server-corrected clock, when the page has one; otherwise this device's, re-read every 30 s. */
+  now?: Date
 }
 
 /** Starting courts for the coming run: the court numbers, auto-publish, and "Generate now". */
-export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> = ({ eventSettings, toast, pairNightDates = [] }) => {
-  const [now, setNow] = useState(() => new Date())
+export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> = ({ eventSettings, toast, pairNightDates = [], now: serverNow }) => {
+  const navigate = useNavigate()
+  const [deviceNow, setDeviceNow] = useState(() => new Date())
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000) // the cutoff passing enables "Generate now"
+    const id = setInterval(() => setDeviceNow(new Date()), 30_000) // the cutoff passing enables "Generate now"
     return () => clearInterval(id)
   }, [])
+  const now = serverNow ?? deviceNow
 
   const sessionDate = getSessionDate(now, eventSettings)
   const { cutoffAt } = getScheduleTimestamps(sessionDate, eventSettings)
   const { snapshot, loading, error, refetch, save, generate } = useCourtSettings(sessionDate)
   const settings = snapshot?.settings ?? null
   const pairNight = pairNightDates.includes(sessionDate)
+  const reviewTo = adminCourtsHref(sessionDate)
 
   return (
     <section aria-labelledby="courts-heading" className="flex flex-col gap-3">
@@ -35,23 +44,9 @@ export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> =
         <p className="text-sm text-ink-soft">For the run on {formatSessionDate(sessionDate)}.</p>
       </div>
 
-      {loading && (
-        <p role="status" className="flex items-center gap-2 text-ink-soft">
-          <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading the court settings…
-        </p>
-      )}
-
+      {loading && <LoadingState label="Loading the court settings…" />}
       {error && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-brand bg-brand-soft p-4 text-sm text-ink">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-brand-hover" aria-hidden="true" />
-          <div className="flex-1">
-            <p className="font-semibold">Couldn't load the court settings.</p>
-            <p className="text-ink-soft">{error.message}</p>
-          </div>
-          <button type="button" onClick={() => void refetch()} className="min-h-11 cursor-pointer rounded-lg border border-line px-3 font-semibold hover:bg-raised">
-            Try again
-          </button>
-        </div>
+        <Alert tone="error" title="Couldn't load the court settings." onRetry={() => void refetch()}>{error.message}</Alert>
       )}
 
       {snapshot && (
@@ -79,6 +74,7 @@ export const CourtAssignmentsSettings: React.FC<CourtAssignmentsSettingsProps> =
               databaseReady={isSupabaseConfigured}
               generate={generate}
               toast={toast}
+              review={{ to: reviewTo, open: () => navigate(reviewTo) }}
             />
           )}
         </>

@@ -1,56 +1,88 @@
-import { CheckSquare, RefreshCw, RotateCcw, Search } from 'lucide-react'
-import { btn, btnQuiet } from '@/components/appStyles'
+import { useRef } from 'react'
+import { CheckSquare, LocateFixed, RefreshCw, RotateCcw, Search, X } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { IconButton } from '@/components/ui/IconButton'
+import { inputClass } from '@/components/ui/Field'
 
 interface LeaderboardToolbarProps {
   searchQuery: string
   onSearch: (query: string) => void
+  /** Players listed after filtering, and in total: announced politely while searching. */
+  shown: number
+  total: number
   isAdmin: boolean
   isConfigured: boolean
   refreshing: boolean
   onRecordWeek: () => void
   onRefresh: () => void
   onResetDemo: () => void
+  /** Set when the signed-in user has a claimed player on the board. */
+  onJumpToMe?: () => void
 }
 
-/** Search box plus the leaderboard's actions (record a week, refresh, or reset the demo data). */
+/** Search box plus the leaderboard's actions (jump to my row, record a week, refresh, or reset the demo data). */
 export function LeaderboardToolbar(p: LeaderboardToolbarProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const empty = p.total === 0
   return (
     <div className="flex items-center gap-2">
-      <div className="relative flex-1">
-        <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+      <div className="relative min-w-0 flex-1">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
         <input
-          type="text"
+          ref={inputRef}
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
           value={p.searchQuery}
           onChange={(e) => p.onSearch(e.target.value)}
-          placeholder="Search player name..."
+          disabled={empty}
+          placeholder="Search players"
           aria-label="Search player name"
-          className="w-full min-h-10 pl-9 pr-16 rounded-lg bg-surface border border-line text-ink placeholder:text-muted"
+          className={`${inputClass} min-h-11 pl-9 pr-11 [&::-webkit-search-cancel-button]:hidden`}
         />
         {p.searchQuery && (
-          <button
-            onClick={() => p.onSearch('')}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-sm text-ink-soft hover:text-ink px-2 py-0.5 rounded bg-raised cursor-pointer"
-          >
-            Clear
-          </button>
+          <IconButton
+            label="Clear search"
+            icon={X}
+            className="absolute right-0 top-1/2 -translate-y-1/2"
+            onClick={() => {
+              p.onSearch('')
+              inputRef.current?.focus()
+            }}
+          />
         )}
+        <p className="sr-only" aria-live="polite">
+          {p.searchQuery.trim() ? `${p.shown} of ${p.total} players` : ''}
+        </p>
       </div>
 
+      {p.onJumpToMe && (
+        <Button onClick={p.onJumpToMe} aria-label="Jump to my row" className="px-3">
+          <LocateFixed className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:inline">My row</span>
+        </Button>
+      )}
+
       {p.isAdmin && (
-        <button onClick={p.onRecordWeek} className={`${btn} bg-ink text-ground hover:bg-ink-soft`} title="Record Weekly Entry">
-          <CheckSquare className="w-4 h-4" aria-hidden="true" />
-          <span className="hidden sm:inline">Record Week</span>
-        </button>
+        <Button onClick={p.onRecordWeek} aria-label="Record a week" className="px-3">
+          <CheckSquare className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:inline">Record week</span>
+        </Button>
       )}
 
       {p.isConfigured ? (
-        <button onClick={p.onRefresh} disabled={p.refreshing} className={`${btnQuiet} px-3`} title="Refresh from Supabase database" aria-label="Refresh from Supabase database">
-          <RefreshCw className={`w-4 h-4 ${p.refreshing ? 'motion-safe:animate-spin text-brand-hover' : ''}`} aria-hidden="true" />
-        </button>
+        <IconButton
+          label="Refresh the standings"
+          icon={RefreshCw}
+          onClick={p.onRefresh}
+          disabled={p.refreshing}
+          aria-busy={p.refreshing || undefined}
+          className={p.refreshing ? '[&_svg]:motion-safe:animate-spin' : ''}
+        />
       ) : (
-        <button onClick={p.onResetDemo} className={`${btnQuiet} px-3`} title="Reset to default scores" aria-label="Reset to default scores">
-          <RotateCcw className="w-4 h-4" aria-hidden="true" />
-        </button>
+        p.isAdmin && <IconButton label="Reset the demo standings" icon={RotateCcw} onClick={p.onResetDemo} />
       )}
     </div>
   )

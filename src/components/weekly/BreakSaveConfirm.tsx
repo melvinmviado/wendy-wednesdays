@@ -1,4 +1,4 @@
-import { ModalShell, modalBtnDanger, modalBtnQuiet } from '@/components/admin/ModalShell'
+import { ModalShell, modalBtnPrimary, modalBtnQuiet } from '@/components/admin/ModalShell'
 import type { PairNight } from '@/types/pairs'
 import { listDates } from '@/utils/pairNights'
 
@@ -28,7 +28,7 @@ export function BreakSaveConfirm({ nights, weekNumber, onCancel, onConfirm }: Br
         <button type="button" onClick={onCancel} className={modalBtnQuiet}>
           Don't save
         </button>
-        <button type="button" onClick={onConfirm} className={modalBtnDanger}>
+        <button type="button" onClick={onConfirm} className={modalBtnPrimary}>
           Save Week {weekNumber}
         </button>
       </div>

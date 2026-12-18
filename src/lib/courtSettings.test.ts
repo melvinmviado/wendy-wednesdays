@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { courtAssignmentsApi, demoCourtAssignmentsApi } from './courtSettings'
+import { courtAssignmentsApi, demoCourtAssignmentsApi, guestClashMessage, toCourtError } from './courtSettings'
 
 // Tests run without Supabase (vite.config blanks it), so the app uses the demo API.
 describe('demoCourtAssignmentsApi', () => {
@@ -35,5 +35,19 @@ describe('demoCourtAssignmentsApi', () => {
     const r = await demoCourtAssignmentsApi.generate('2026-11-25', false)
     expect(r.ok).toBe(false)
     expect(!r.ok && r.error.code).toBe('NO_DATABASE')
+  })
+})
+
+describe('CA010 (guest with a roster name)', () => {
+  it('names the guest and says what to do', () => {
+    const e = toCourtError({ code: 'CA010', message: 'The guest "Sam" has the same name as a player on the roster' }, 'x')
+    expect(e.code).toBe('CA010')
+    expect(e.message).toContain('The guest "Sam" has the same name as a player on the roster')
+    expect(e.message).toContain('rename the guest')
+    expect(e.message).toContain('remove the guest and add the player Sam instead')
+  })
+
+  it('still reads well without a name', () => {
+    expect(guestClashMessage(undefined)).toMatch(/^A guest on the RSVP list has the same name/)
   })
 })

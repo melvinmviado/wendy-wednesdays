@@ -13,8 +13,13 @@ const SIZE_MAP = {
   xl: 'w-24 h-24 sm:w-28 sm:h-28',
 }
 
-// Possible image files to try in public/logo/
+/** Largest CSS size per variant, given to the <img> as its intrinsic size hint. */
+const PIXELS = { sm: 28, md: 40, lg: 64, xl: 112 }
+
+// Files to try in public/logo/. logo-224.png (2x the largest 112 px slot, about 76 KB) comes first;
+// the 640 px original (479 KB) stays as a fallback.
 const LOGO_CANDIDATES = [
+  '/logo/logo-224.png',
   '/logo/logo.png',
   '/logo/logo.jpg',
   '/logo/logo.jpeg',
@@ -48,9 +53,12 @@ export const WebsiteLogo: React.FC<WebsiteLogoProps> = ({
         <img
           src={LOGO_CANDIDATES[candidateIndex]}
           alt={alt}
+          width={PIXELS[size]}
+          height={PIXELS[size]}
           onError={handleImageError}
           className="w-full h-full object-cover rounded-full"
           loading="eager"
+          decoding="async"
         />
       ) : (
         /* Fallback stylized monogram circle in black, red & white */

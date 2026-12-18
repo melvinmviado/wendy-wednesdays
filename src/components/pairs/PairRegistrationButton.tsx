@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ModalShell, modalBtnDanger, modalBtnQuiet } from '@/components/admin/ModalShell'
+import { ModalShell, modalBtnPrimary, modalBtnQuiet } from '@/components/admin/ModalShell'
 import { PAIR_REGISTRATION_TITLE } from '@/content/pairRegistration'
 import { PairRegistrationInfo } from './PairRegistrationInfo'
 
@@ -38,7 +38,7 @@ export function PairRegistrationButton({ className, onOpenPairs }: PairRegistrat
                   setOpen(false)
                   onOpenPairs()
                 }}
-                className={modalBtnDanger}
+                className={modalBtnPrimary}
               >
                 See the teams
               </button>

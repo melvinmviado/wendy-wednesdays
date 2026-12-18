@@ -65,7 +65,7 @@ const Block: React.FC<{ block: RulesBlock }> = ({ block }) => {
 export const RulesSection: React.FC<{ section: RulesSectionContent }> = ({ section }) => {
   const Icon = ICONS[section.icon]
   return (
-    <section id={section.id} aria-labelledby={`${section.id}-h`} className="scroll-mt-28 rounded-xl border border-line bg-surface p-5">
+    <section id={section.id} aria-labelledby={`${section.id}-h`} className="scroll-mt-16 sm:scroll-mt-32 rounded-xl border border-line bg-surface p-5">
       <h2 id={`${section.id}-h`} className="mb-4 flex items-start gap-3 text-xl font-black tracking-tight text-ink [text-wrap:balance]">
         <Icon className="mt-0.5 h-6 w-6 shrink-0 text-brand" aria-hidden="true" />
         {section.title}

@@ -21,7 +21,7 @@ export const SittingOutTray: React.FC<{ tray: BoardEntry[]; controls: BoardContr
         Nobody is sitting out.{c.draggable ? ' Drag a player here to take them off their court.' : ''}
       </p>
     ) : (
-      <ul className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3">
         {tray.map((entry) => (
           <li key={entry.id}>
             <PlayerChip
