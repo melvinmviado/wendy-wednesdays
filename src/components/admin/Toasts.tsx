@@ -3,18 +3,19 @@ import { CheckCircle2, CircleAlert, X } from 'lucide-react'
 import { TOAST_MS, type Toast } from '@/hooks/useToasts'
 import { IconButton } from '@/components/ui/IconButton'
 
-export type ToastPlacement = 'dock' | 'bottom'
+export type ToastPlacement = 'dock' | 'bottom' | 'top'
 
 interface ToastsProps {
   toasts: Toast[]
   onDismiss: (id: number) => void
-  /** dock (default): clears the fixed RSVP bar on the home page. bottom: pages with no dock (admin). */
+  /** dock (default): clears the fixed RSVP bar on the home page. bottom: pages with no dock. top: below the admin header, clear of admin save and selection bars. */
   placement?: ToastPlacement
 }
 
 const offsets: Record<ToastPlacement, string> = {
   dock: 'bottom-[calc(var(--spacing-dock)+env(safe-area-inset-bottom)+0.75rem)]',
   bottom: 'bottom-[calc(env(safe-area-inset-bottom)+1rem)]',
+  top: 'top-[calc(var(--spacing-admin-header)+0.5rem)]',
 }
 
 const TOO_LATE = 'Too late to undo: that was already sent.'

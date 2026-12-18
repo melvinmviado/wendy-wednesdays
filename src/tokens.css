@@ -28,6 +28,8 @@
    anything that has to clear it: the toasts and the admin save bar. Add env(safe-area-inset-bottom) where needed. */
 @theme {
   --spacing-dock: 4rem;
+  /* Height of the sticky admin header (AdminNav: 44px items + py-1.5 + 1px border). Sticky admin bars sit below it. */
+  --spacing-admin-header: 3.5625rem;
 }
 
 /* Player stats modal: bottom sheet on mobile, centered dialog on desktop */

@@ -5,7 +5,7 @@ import { Toasts } from './Toasts'
 import { useToasts, type ToastApi } from '@/hooks/useToasts'
 
 let api!: ToastApi
-function Harness({ placement }: { placement?: 'dock' | 'bottom' }) {
+function Harness({ placement }: { placement?: 'dock' | 'bottom' | 'top' }) {
   const toasts = useToasts()
   useEffect(() => {
     api = toasts
@@ -125,5 +125,23 @@ describe('Toasts', () => {
     expect((container.lastElementChild as HTMLElement).className).not.toContain('--spacing-dock')
     act(() => void api.push('success', 'Saved.'))
     expect(screen.getByRole('button', { name: 'Dismiss notification' }).className).toContain('h-11 w-11')
+  })
+
+  it('placement="top" sits under the admin header, clear of bottom save and selection bars', () => {
+    const { container } = render(<Harness placement="top" />)
+    const host = container.lastElementChild as HTMLElement
+    expect(host.className).toContain('--spacing-admin-header')
+    expect(host.className).not.toContain('bottom-')
+  })
+
+  it('an error toast with an action stays until dismissed unless the caller sets an expiry', () => {
+    render(<Harness />)
+    act(() => void api.push('error', 'Could not save.', { action: { label: 'Retry', onClick: () => undefined } }))
+    advance(60_000)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
+    act(() => void api.push('error', 'Too slow.', { action: { label: 'Undo', onClick: () => undefined, expiresAt: Date.now() + 5000 } }))
+    advance(5100)
+    expect(screen.queryByText('Too slow.')).not.toBeInTheDocument()
+    expect(screen.getByText('Could not save.')).toBeInTheDocument()
   })
 })

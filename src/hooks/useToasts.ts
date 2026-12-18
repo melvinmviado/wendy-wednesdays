@@ -55,7 +55,10 @@ export function useToasts(): ToastApi {
     const durationMs = kind === 'error' ? null : (options.durationMs ?? TOAST_MS)
     const action = options.action && {
       ...options.action,
-      expiresAt: options.action.expiresAt ?? Date.now() + (options.durationMs ?? TOAST_MS),
+      // An error toast stays until dismissed, so its action only expires when the caller says so.
+      expiresAt:
+        options.action.expiresAt ??
+        (kind === 'error' && options.durationMs === undefined ? undefined : Date.now() + (options.durationMs ?? TOAST_MS)),
     }
     setToasts((list) => [...list, { id, kind, message, action, durationMs }])
     return id

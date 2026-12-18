@@ -22,7 +22,7 @@ export const CourtsPanel: React.FC<{ w: WeeklyEntry }> = ({ w }) => {
       </div>
 
       {/* Always mounted so the text change is announced; empty while nobody is picked */}
-      <div role="status" className={pickedSlotId ? 'sticky top-[4.75rem] z-20' : 'sr-only'}>
+      <div role="status" className={pickedSlotId ? 'sticky top-[calc(var(--spacing-admin-header)+0.5rem)] z-20' : 'sr-only'}>
         {pickedSlotId && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold bg-surface p-3 shadow-lg shadow-ground">
             <p className="flex items-center gap-2 text-base text-ink">
