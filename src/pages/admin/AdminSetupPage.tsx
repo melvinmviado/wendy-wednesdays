@@ -1,45 +1,31 @@
 import { useMemo } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
-import { CourtAssignmentsSettings } from '../../components/admin/CourtAssignmentsSettings'
-import { EventSettingsPanel } from '../../components/admin/EventSettingsPanel'
-import { PairNightsPanel } from '../../components/admin/PairNightsPanel'
-import { useEventSettings } from '../../hooks/useEventSettings'
-import { usePairNightsAdmin } from '../../hooks/usePairNightsAdmin'
+import { CourtAssignmentsSettings } from '@/components/admin/CourtAssignmentsSettings'
+import { EventScheduleSection } from '@/components/admin/EventScheduleSection'
+import { PairNightsPanel } from '@/components/admin/PairNightsPanel'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { useEventSettings } from '@/hooks/useEventSettings'
+import { usePairNightsAdmin } from '@/hooks/usePairNightsAdmin'
+import { useRsvp } from '@/hooks/useRsvp'
 import { useAdminContext } from './adminContext'
 
 export function AdminSetupPage() {
   const { toasts } = useAdminContext()
   const { settings, loading, error, update, refetch } = useEventSettings()
   const pairNights = usePairNightsAdmin()
+  // Who is confirmed for the coming run, so lowering the capacity can say who moves to the waitlist.
+  const rsvp = useRsvp({ isAdmin: true, settings })
+  const confirmed = rsvp.sessionDate ? { sessionDate: rsvp.sessionDate, count: rsvp.inCount } : null
   const pairNightDates = useMemo(
     () => pairNights.nights.filter((n) => n.format === 'fixed_pairs').map((n) => n.sessionDate),
     [pairNights.nights],
   )
 
-  if (loading) {
-    return (
-      <p role="status" className="flex items-center gap-2 text-ink-soft">
-        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading the saved settings…
-      </p>
-    )
-  }
+  if (loading) return <LoadingState label="Loading the saved settings…" />
   return (
     <>
-      {error && (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-brand bg-brand-soft p-4 text-sm text-ink">
-          <AlertTriangle className="h-5 w-5 shrink-0 text-brand-hover" aria-hidden="true" />
-          <div className="flex-1">
-            <p className="font-semibold">Couldn't load the saved settings.</p>
-            <p className="text-ink-soft">{error.message}</p>
-          </div>
-          <button type="button" onClick={() => void refetch()} className="min-h-11 cursor-pointer rounded-lg border border-line px-3 font-semibold hover:bg-raised">
-            Try again
-          </button>
-        </div>
-      )}
-      <EventSettingsPanel settings={settings} update={update} toast={toasts.push} />
+      <EventScheduleSection settings={settings} error={error} onRetry={() => void refetch()} update={update} toast={toasts.push} confirmed={confirmed} />
       <PairNightsPanel admin={pairNights} toast={toasts.push} />
-      <CourtAssignmentsSettings eventSettings={settings} toast={toasts.push} pairNightDates={pairNightDates} />
+      <CourtAssignmentsSettings eventSettings={settings} toast={toasts.push} pairNightDates={pairNightDates} now={pairNights.now} />
     </>
   )
 }

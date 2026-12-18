@@ -4,6 +4,8 @@ import { ADMIN_ONLY_MESSAGE, RsvpError, type AdminGuestRemoveResult, type AdminG
 
 const NOT_ADMIN = new RsvpError('FORBIDDEN', { message: ADMIN_ONLY_MESSAGE })
 
+const upLine = (name?: string) => (name ? ` ${name} moves up from the waitlist.` : '')
+
 export interface AdminNotice {
   kind: 'success' | 'error'
   text: string
@@ -42,11 +44,16 @@ export function useAdminRsvpPanel(admin: RsvpAdminActions | undefined) {
     [admin, finish],
   )
 
+  /** `movedUp`: who takes the confirmed spot (the first on the waitlist), added to the message so the admin knows whom to tell. */
   const remove = useCallback(
-    async (player: AdminRsvpTarget): Promise<boolean> => {
+    async (player: AdminRsvpTarget, movedUp?: string): Promise<boolean> => {
       if (!admin) return finish({ ok: false, error: NOT_ADMIN }, () => '')
       setNotice(null)
-      return finish(await admin.remove(player), (r) => (r.changed ? `${player.name} removed for ${formatSessionDate(r.sessionDate)}.` : `${player.name} wasn't on the ${formatSessionDate(r.sessionDate)} list.`))
+      return finish(await admin.remove(player), (r) =>
+        r.changed
+          ? `${player.name} removed for ${formatSessionDate(r.sessionDate)}.${upLine(movedUp)}`
+          : `${player.name} wasn't on the ${formatSessionDate(r.sessionDate)} list.`,
+      )
     },
     [admin, finish],
   )
@@ -69,7 +76,7 @@ export function useAdminRsvpPanel(admin: RsvpAdminActions | undefined) {
 
   /** Resolves true when the guest is gone (including "was already gone"). */
   const removeGuest = useCallback(
-    async (guest: AdminGuestTarget): Promise<boolean> => {
+    async (guest: AdminGuestTarget, movedUp?: string): Promise<boolean> => {
       if (!admin) {
         setNotice({ kind: 'error', text: NOT_ADMIN.message })
         return false
@@ -78,7 +85,7 @@ export function useAdminRsvpPanel(admin: RsvpAdminActions | undefined) {
       const res: RsvpResult<AdminGuestRemoveResult> = await admin.removeGuest(guest)
       setNotice(
         res.ok
-          ? { kind: 'success', text: res.data.changed ? `${guest.name} removed (guest).` : `${guest.name} was already off the list.` }
+          ? { kind: 'success', text: res.data.changed ? `${guest.name} removed (guest).${upLine(movedUp)}` : `${guest.name} was already off the list.` }
           : { kind: 'error', text: res.error.message },
       )
       return res.ok

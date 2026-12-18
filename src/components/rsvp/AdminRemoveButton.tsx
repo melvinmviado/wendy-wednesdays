@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { UserMinus } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { IconButton } from '@/components/ui/IconButton'
 
 interface AdminRemoveButtonProps {
   /** A stable key for the element id: the player id, or the RSVP id for a guest. */
@@ -8,16 +10,17 @@ interface AdminRemoveButtonProps {
   /** Any admin change is in flight. */
   disabled: boolean
   onConfirm: () => void
+  /** The button's accessible name. Default: "Remove <name> from the list". */
+  label?: string
+  /** The question asked in place. Default: "Take <name> off the list?". */
+  question?: string
 }
 
-const btn =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50'
-
 /**
- * Admin-only trailing control for a row in the list: a remove button that asks first, in place
+ * Admin-only trailing control for a row in a list: a remove button that asks first, in place
  * (no second dialog on top of the sheet). Cancelling, or Escape, puts focus back on the button.
  */
-export const AdminRemoveButton: React.FC<AdminRemoveButtonProps> = ({ rowId, name, disabled, onConfirm }) => {
+export const AdminRemoveButton: React.FC<AdminRemoveButtonProps> = ({ rowId, name, disabled, onConfirm, label, question }) => {
   const [confirming, setConfirming] = useState(false)
   const openRef = useRef<HTMLButtonElement>(null)
   const cancelRef = useRef<HTMLButtonElement>(null)
@@ -38,17 +41,14 @@ export const AdminRemoveButton: React.FC<AdminRemoveButtonProps> = ({ rowId, nam
 
   if (!confirming) {
     return (
-      <button
+      <IconButton
         ref={openRef}
-        type="button"
         id={`rsvp-remove-${rowId}`}
+        label={label ?? `Remove ${name} from the list`}
+        icon={UserMinus}
         disabled={disabled}
         onClick={() => setConfirming(true)}
-        aria-label={`Remove ${name} from the list`}
-        className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-soft hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <UserMinus className="h-5 w-5" aria-hidden="true" />
-      </button>
+      />
     )
   }
 
@@ -62,15 +62,11 @@ export const AdminRemoveButton: React.FC<AdminRemoveButtonProps> = ({ rowId, nam
         e.stopPropagation() // closes this question, not the whole sheet
         cancel()
       }}
-      className="flex basis-full items-center gap-2 pb-2"
+      className="flex basis-full flex-wrap items-center gap-2 pb-2"
     >
-      <span className="mr-auto min-w-0 text-sm text-ink-soft">Take {name} off the list?</span>
-      <button ref={cancelRef} type="button" onClick={cancel} disabled={disabled} className={`${btn} border border-line bg-surface text-ink hover:bg-raised`}>
-        Cancel
-      </button>
-      <button type="button" onClick={onConfirm} disabled={disabled} className={`${btn} bg-brand text-brand-ink hover:bg-brand-hover`}>
-        Remove
-      </button>
+      <span className="mr-auto min-w-0 text-sm text-ink-soft">{question ?? `Take ${name} off the list?`}</span>
+      <Button ref={cancelRef} onClick={cancel} disabled={disabled}>Cancel</Button>
+      <Button variant="danger" onClick={onConfirm} disabled={disabled}>Remove</Button>
     </div>
   )
 }

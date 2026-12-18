@@ -4,6 +4,7 @@ import { SESSION_TIME_ZONE } from '../utils/rsvpSchedule'
 import {
   checkForm,
   cutoffBefore,
+  describeReplacedRun,
   isDirty,
   nextWednesdayRun,
   toFormValues,
@@ -16,12 +17,16 @@ interface Options {
   settings: EventSettings | null
   update: (input: EventSettingsInput) => Promise<EventSettingsResult<EventSettings>>
   toast: (kind: 'success' | 'error', message: string) => void
+  /** Asks before a save that would put a run that hasn't ended back on the default schedule. Resolves true to go on. */
+  confirmReplace?: (message: string) => Promise<boolean>
 }
 
 /** State and rules for the admin event-settings form. The components only draw it. */
-export function useEventSettingsForm({ settings, update, toast }: Options) {
+export function useEventSettingsForm({ settings, update, toast, confirmReplace }: Options) {
   const timeZone = settings?.timezone ?? SESSION_TIME_ZONE
-  const saved = useMemo(() => toFormValues(settings, timeZone), [settings, timeZone])
+  // With no row, the form starts from the default schedule; `saved` is that same starting point,
+  // so nothing counts as a change (or gets saved) until the admin edits and presses Save.
+  const saved = useMemo(() => toFormValues(settings, timeZone, new Date()), [settings, timeZone])
   const [values, setValues] = useState<FormValues>(saved)
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
   const [submitted, setSubmitted] = useState(false)
@@ -83,13 +88,15 @@ export function useEventSettingsForm({ settings, update, toast }: Options) {
     }
   }, [check.input, update, toast])
 
-  /** Validates, asks first if this would close RSVPs right now, otherwise saves. */
-  const submit = useCallback(() => {
+  /** Validates; asks first if this replaces a run that hasn't ended, or would close RSVPs right now; then saves. */
+  const submit = useCallback(async () => {
     setSubmitted(true)
     if (!check.input || saving) return
+    const replaced = describeReplacedRun(new Date(), settings, check.input)
+    if (replaced && confirmReplace && !(await confirmReplace(replaced))) return
     if (wouldCloseRsvpNow(new Date(), settings, check.input)) setConfirming(true)
     else void save()
-  }, [check.input, saving, settings, save])
+  }, [check.input, saving, settings, save, confirmReplace])
 
   const visible = (name: FieldName) => submitted || touched[name]
   const errorCount = Object.keys(check.errors).length

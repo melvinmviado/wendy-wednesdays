@@ -73,8 +73,28 @@ const FRIENDLY: Record<string, string> = {
   CA023: 'That player is no longer on the roster.',
 }
 
+/**
+ * CA010: a confirmed guest has the same name as a roster player, so generation stops before it
+ * makes a duplicate player. The message names the guest ('The guest "Sam" has the same name…').
+ * Linking the guest to the player (admin_convert_guest_rsvp) is not offered in the UI, so the
+ * message says what an admin can do from the RSVP list.
+ */
+export function guestClashMessage(raw?: string | null): string {
+  const name = raw ? /guest "([^"]+)"/i.exec(raw)?.[1] : undefined
+  const who = name ? `The guest "${name}"` : 'A guest on the RSVP list'
+  const player = name ? `the player ${name}` : 'the player'
+  return (
+    `${who} has the same name as a player on the roster, so the board wasn't made. ` +
+    `On the Event page's RSVP list, either rename the guest (for example with a last initial), ` +
+    `or remove the guest and add ${player} instead. Then generate again.`
+  )
+}
+
 const codeOf = (e: unknown): string =>
   typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : ''
+
+const messageOf = (e: unknown): string =>
+  typeof e === 'object' && e !== null && 'message' in e ? String((e as { message: unknown }).message) : ''
 
 // Table, column or function not there yet (a migration not applied).
 const MISSING = new Set(['42P01', 'PGRST205', '42703', 'PGRST204', '42883', 'PGRST202'])
@@ -84,6 +104,7 @@ export function toCourtError(e: unknown, fallback: string): CourtSettingsError {
   const code = codeOf(e)
   if (MISSING.has(code)) return { code: 'UNAVAILABLE', message: FRIENDLY.UNAVAILABLE }
   if (code === '42501') return { code: 'FORBIDDEN', message: FRIENDLY.FORBIDDEN }
+  if (code === 'CA010') return { code, message: guestClashMessage(messageOf(e)) }
   if (FRIENDLY[code]) return { code, message: FRIENDLY[code] }
   if (e instanceof TypeError) return { code: 'NETWORK', message: FRIENDLY.NETWORK }
   return { code: code || 'UNKNOWN', message: errorMessage(e, fallback) }
@@ -178,6 +199,7 @@ export const supabaseCourtAssignmentsApi: CourtAssignmentsApi = {
         const body = (await response.json().catch(() => null)) as { code?: string; message?: string; hint?: string } | null
         const code = body?.code ?? 'UNKNOWN'
         if (code === 'FORBIDDEN' || code === 'UNAUTHORIZED') return fail(code, body?.message ?? FRIENDLY.FORBIDDEN)
+        if (code === 'CA010') return fail(code, guestClashMessage(body?.message))
         const message = FRIENDLY[code] ?? [body?.message, body?.hint].filter(Boolean).join(' ')
         return fail(code, message || "Couldn't generate the assignments.")
       }
