@@ -1,8 +1,9 @@
 html, body { overflow-x: clip; background: var(--color-ground); }
 ::selection { background: var(--color-brand); color: var(--color-brand-ink); }
 :root { caret-color: var(--color-brand-hover); scrollbar-color: var(--color-line) var(--color-ground); }
+/* One focus ring everywhere (inputs included): ink, 16.47:1 on surface, 4.35:1 against a brand fill. This rule is
+   unlayered, so it wins over any focus-visible:outline-* utility; don't add per-component ring colours. */
 :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; transition: none; }
-input:focus-visible { outline-color: var(--color-brand-hover); }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
