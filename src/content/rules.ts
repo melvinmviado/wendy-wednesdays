@@ -139,11 +139,14 @@ export const RULES_SECTIONS: RulesSectionContent[] = [
       {
         kind: 'bullets',
         items: [
-          'Register your team on the Fixed Pairing tab of the home page. It appears while a Fixed Pairing Night is coming up.',
-          'Registering confirms both spots. Either partner can change the pairing or withdraw the team until registration closes (Tuesday 8:00pm, 24 hours before the start, unless the tab says otherwise).',
-          'There are no individual RSVPs and no waitlist on these nights. Once every team spot is taken, registration is full.',
+          "Teams register in the group chat, not on this site: only one player per team votes in that week's poll, then comments with both players' names to confirm the partnership. You don't need an account or a claimed name.",
+          "No partner? Say so in the group chat and the organizers will help pair you up. Spots go first come, first served.",
+          'Every player needs a card on file with CourtReserve before playing.',
+          'Partners stay together all night. Winning teams move up a court and losing teams move down.',
+          'Confirmed teams are listed on the Fixed Pairing tab of the home page, which appears while a Fixed Pairing Night is coming up.',
+          'There are no individual RSVPs and no waitlist on these nights. Once every team spot is taken, the night is full.',
           'Fixed Pairing Nights award no season points. The standings stay as they are and pick up again when regular play resumes.',
-          `Need a change after registration closes? Contact ${contactNames}.`,
+          `Need to change or drop your team? Contact ${contactNames}.`,
         ],
       },
     ],

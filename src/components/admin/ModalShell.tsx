@@ -23,7 +23,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({ title, onClose, children
         aria-labelledby={titleId}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-2xl border border-line bg-surface p-6 outline-none"
+        className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-6 outline-none"
       >
         <button
           onClick={onClose}

@@ -152,7 +152,7 @@ const MESSAGES: Record<RsvpErrorCode, string> = {
   BAD_REQUEST: "That RSVP couldn't be made. Refresh and try again.",
   FORBIDDEN: 'You can only RSVP as your own player.',
   PLAYER_UNAVAILABLE: "That player isn't available. They may have been archived or removed.",
-  PAIR_NIGHT: 'This Wednesday is a Fixed Pairing Night. Register a team instead.',
+  PAIR_NIGHT: 'This Wednesday is a Fixed Pairing Night. Register a team in the group chat instead.',
   BUSY: 'Hang on, your last change is still saving.',
   UNAVAILABLE: "RSVPs aren't set up yet.",
   NETWORK: "Can't reach the server. Check your connection and try again.",

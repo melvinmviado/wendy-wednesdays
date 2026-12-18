@@ -3,7 +3,7 @@
 ## Project overview
 Site for Wendy Wednesdays, a weekly doubles pickleball night (Pickleplex Oshawa, per `src/content/rules.ts`).
 - **Public:** season leaderboard, weekly results with a podium photo, the RSVP bar ("Who's playing"), the published starting courts (`/events/YYYY-MM-DD/courts`, `?tv=1` for a screen), the Rules page (`/rules`), and, while one is coming up, the "Fixed Pairing" tab (team-of-two nights, see the feature section).
-- **Signed-in users:** set a display name and photo, ask to claim their player on the leaderboard, and (with a claimed player) register a Fixed Pairing team.
+- **Signed-in users:** set a display name and photo, and ask to claim their player on the leaderboard. (Fixed Pairing teams sign up in the group chat, not on the site: see the feature section.)
 - **Admins** (`/admin`): enter results, manage players, roles and claims, the RSVP list, event times, the court board, Fixed Pairing Nights (Setup) and their teams (Event).
 - **Format:** 4 players per court in two teams of two. Winners move up a court and losers move down. Points come from where your team places. A season is 8 weeks (hard-coded).
 
@@ -421,6 +421,12 @@ Decisions made while building Phase 2:
 - The holiday banner says "no-points nights" when a break includes an individual night (`HolidayBreak.allFixedPairs`).
 - Saving a night fires `pair-nights-changed` on `window`, so every `usePairNights` on the page refetches.
 - The optional confirm step is in: `WeeklyEntryScreen` takes `breakNights` (from `AdminEventPage`, the same nights as the notice) and asks through `weekly/BreakSaveConfirm` before saving. `AdminResultsPage` doesn't pass it, so corrections there save straight away.
+
+**Change 2026-12-17 (organizers' choice): teams sign up in the group chat, not on the site.**
+- One player per team votes in the group chat poll, then comments with both names. No account or claimed player is needed. Admins add the teams through the admin team list.
+- "Register a team" (holiday banner and `PairNightDockBar`) opens `pairs/PairRegistrationButton`'s dialog with the steps, plus "See the teams". The Fixed Pairing tab shows the same steps (`PairRegistrationInfo`) instead of `TeamRegisterForm` / `RegisteredTeamCard`, and still lists the teams.
+- The copy lives in `src/content/pairRegistration.ts`. The Rules section and the RV013 message say the same.
+- The on-site flow is kept behind `FixedPairingView`'s `selfRegistration` prop (off in the app, on in the tests). The `register_pair_team` RPCs are unchanged, so a player with a claimed name could still call them directly.
 
 **Later (not this feature):** fold `event_settings` into `event_nights` (`format = 'individual'` rows), so every night is configured in one place.
 

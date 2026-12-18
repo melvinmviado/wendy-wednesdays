@@ -1,4 +1,5 @@
 import { Handshake } from 'lucide-react'
+import { PairRegistrationButton } from '@/components/pairs/PairRegistrationButton'
 import { weekdayDate } from '@/utils/pairNights'
 
 interface PairNightDockBarProps {
@@ -9,7 +10,7 @@ interface PairNightDockBarProps {
 
 /**
  * What the RSVP dock shows on a Fixed Pairing Night instead of I'm In: individual RSVPs are off
- * (the database refuses them), and teams register on the Fixed Pairing tab. Same spacer and fixed
+ * (the database refuses them). "Register a team" explains the group-chat sign-up and links to the tab. Same spacer and fixed
  * bar as the dock, so the page's last content is never hidden behind it.
  */
 export function PairNightDockBar({ sessionDate, onOpenPairs }: PairNightDockBarProps) {
@@ -28,13 +29,10 @@ export function PairNightDockBar({ sessionDate, onOpenPairs }: PairNightDockBarP
             <span className="hidden text-ink-soft sm:inline">{onOpenPairs ? 'Play it as a team of two.' : 'No individual RSVPs this week.'}</span>
           </p>
           {onOpenPairs && (
-            <button
-              type="button"
-              onClick={onOpenPairs}
+            <PairRegistrationButton
+              onOpenPairs={onOpenPairs}
               className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand px-4 text-sm font-bold whitespace-nowrap text-brand-ink transition-colors hover:bg-brand-hover motion-safe:active:scale-[0.97]"
-            >
-              Register a team
-            </button>
+            />
           )}
         </div>
       </section>

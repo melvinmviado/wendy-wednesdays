@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AlertTriangle, Loader2 } from 'lucide-react'
+import { PAIR_REGISTRATION_TITLE } from '@/content/pairRegistration'
 import { useAuth } from '@/context/AuthContext'
 import { useMyPlayer } from '@/hooks/useMyPlayer'
 import { usePairRegistration } from '@/hooks/usePairRegistration'
@@ -9,6 +10,7 @@ import type { PairApi, PairNight, PairPlayerRef } from '@/types/pairs'
 import { defaultPairNight, getPartnerOptions, registrationWindow } from '@/utils/pairNights'
 import { PairNightHeader } from './PairNightHeader'
 import { PairNightToggle } from './PairNightToggle'
+import { PairRegistrationInfo } from './PairRegistrationInfo'
 import { PairTeamList } from './PairTeamList'
 import { RegisteredTeamCard } from './RegisteredTeamCard'
 import { TeamRegisterForm, type PairIdentity } from './TeamRegisterForm'
@@ -25,6 +27,11 @@ interface FixedPairingViewProps {
   toast?: Pick<ToastApi, 'push'>
   /** Tests inject one; the app uses Supabase or the demo. */
   api?: PairApi
+  /**
+   * Players register and manage their own team on the site. Off by default: the organizers run
+   * sign-up through the group chat poll and add teams in admin, so the tab shows how to register.
+   */
+  selfRegistration?: boolean
 }
 
 /** How long a withdraw can be undone (the same window as cancelling an RSVP). */
@@ -33,7 +40,7 @@ export const UNDO_MS = 5000
 const toRef = (p: { id: string; name: string; avatarUrl?: string | null }): PairPlayerRef => ({ id: p.id, name: p.name, avatarUrl: p.avatarUrl ?? null })
 
 /** The Fixed Pairing tab: pick a night, see its teams, and register, edit or withdraw yours. */
-export function FixedPairingView({ nights, now, players, onSignIn, onOpenLeaderboard, toast, api }: FixedPairingViewProps) {
+export function FixedPairingView({ nights, now, players, onSignIn, onOpenLeaderboard, toast, api, selfRegistration = false }: FixedPairingViewProps) {
   const { isConfigured, isSignedIn, user } = useAuth()
   const claimed = useMyPlayer()
   const [picked, setPicked] = useState<string | null>(null)
@@ -110,7 +117,12 @@ export function FixedPairingView({ nights, now, players, onSignIn, onOpenLeaderb
         </div>
       ) : (
         <>
-          {reg.myTeam ? (
+          {!selfRegistration ? (
+            <section aria-label={PAIR_REGISTRATION_TITLE} className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+              <h3 className="text-lg font-bold text-ink">{PAIR_REGISTRATION_TITLE}</h3>
+              <PairRegistrationInfo />
+            </section>
+          ) : reg.myTeam ? (
             <RegisteredTeamCard
               key={`${night.sessionDate}:${reg.myTeam.teamId}`}
               team={reg.myTeam}

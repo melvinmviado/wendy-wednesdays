@@ -1,10 +1,11 @@
 import { Handshake } from 'lucide-react'
 import { btnBrand } from '@/components/appStyles'
+import { PairRegistrationButton } from '@/components/pairs/PairRegistrationButton'
 import { listDates, shortDate, type HolidayBreak } from '@/utils/pairNights'
 
 interface HolidayBreakBannerProps {
   holidayBreak: HolidayBreak
-  /** Opens the Fixed Pairing tab. Without it there is no button. */
+  /** Opens the Fixed Pairing tab. Without it there is no "Register a team" button. */
   onOpenPairs?: () => void
 }
 
@@ -23,9 +24,7 @@ export function HolidayBreakBanner({ holidayBreak, onOpenPairs }: HolidayBreakBa
         No season points. Regular play resumes {shortDate(resumesOn)}.
       </p>
       {onOpenPairs && (
-        <button type="button" onClick={onOpenPairs} className={`${btnBrand} self-start sm:self-auto`}>
-          Register a team
-        </button>
+        <PairRegistrationButton onOpenPairs={onOpenPairs} className={`${btnBrand} self-start sm:self-auto`} />
       )}
     </aside>
   )

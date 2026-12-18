@@ -35,7 +35,7 @@ function Harness({ seed, toast, onApi }: { seed?: Seed; toast?: ToastApi; onApi?
   })
   return (
     <DemoAuthProvider>
-      <FixedPairingView nights={nightsFor()} now={new Date()} players={players} onSignIn={() => {}} onOpenLeaderboard={() => {}} toast={toast} api={api} />
+      <FixedPairingView nights={nightsFor()} now={new Date()} players={players} onSignIn={() => {}} onOpenLeaderboard={() => {}} toast={toast} api={api} selfRegistration />
     </DemoAuthProvider>
   )
 }
@@ -61,6 +61,21 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('FixedPairingView', () => {
+  it('by default explains the group-chat sign-up instead of a form, and still lists the teams', async () => {
+    const api = createDemoPairApi({ players: () => players, nights: nightsFor(), persist: false })
+    await api.adminRegister({ sessionDate: '2026-12-23', player1Id: 'p1', player2Id: 'p2' })
+    render(
+      <DemoAuthProvider>
+        <FixedPairingView nights={nightsFor()} now={new Date()} players={players} onSignIn={() => {}} onOpenLeaderboard={() => {}} api={api} />
+      </DemoAuthProvider>,
+    )
+    await flush()
+    expect(screen.getByRole('region', { name: 'How to register a team' })).toHaveTextContent('group chat')
+    expect(screen.queryByRole('form', { name: 'Register a team' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
+    expect(screen.getByText('Player 1 & Player 2')).toBeInTheDocument()
+  })
+
   it('registers a team, shows it as yours, and withdraws it', async () => {
     render(<Harness />)
     await flush()
@@ -211,7 +226,12 @@ describe('RsvpDock on a Fixed Pairing Night', () => {
     const bar = screen.getByRole('region', { name: 'Fixed Pairing Night' })
     expect(bar).toHaveTextContent('Wed, Dec 23 is a Fixed Pairing Night.')
     await click(within(bar).getByRole('button', { name: 'Register a team' }))
+    const dialog = screen.getByRole('dialog', { name: 'How to register a team' })
+    expect(dialog).toHaveTextContent('group chat')
+    expect(open).not.toHaveBeenCalled()
+    await click(within(dialog).getByRole('button', { name: 'See the teams' }))
     expect(open).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
     rerender(<Dock dates={['2026-12-23']} />) // already on the tab: no button
     expect(within(screen.getByRole('region', { name: 'Fixed Pairing Night' })).queryByRole('button')).not.toBeInTheDocument()
@@ -248,7 +268,12 @@ describe('LeaderboardView banner', () => {
 
   it('appears only during a break, standings unchanged', () => {
     const { rerender } = render(view({ dates: ['2026-12-23', '2026-12-30'], resumesOn: '2027-01-06', allFixedPairs: true }))
-    expect(screen.getByRole('button', { name: 'Register a team' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Register a team' }))
+    const dialog = screen.getByRole('dialog', { name: 'How to register a team' })
+    expect(dialog).toHaveTextContent("Only one player per team votes in this week's poll in the group chat.")
+    expect(dialog).toHaveTextContent("You don't need an account or to claim your name here.")
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByText('Player 1')).toBeInTheDocument()
     rerender(view(null))
     expect(screen.queryByRole('complementary', { name: 'Holiday break' })).not.toBeInTheDocument()
