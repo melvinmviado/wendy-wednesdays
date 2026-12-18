@@ -41,10 +41,18 @@ describe('PlayerStatsModal', () => {
     expect(screen.queryByRole('status')).toBeNull()
   })
 
-  it('shows the real error with a retry that refetches', async () => {
+  it('shows a plain error to visitors', async () => {
+    mockStats.mockRejectedValueOnce({ message: 'permission denied for table weekly_scores', code: '42501' })
+    render(<PlayerStatsModal selected={pick()} onClose={() => {}} />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't load this player's stats.")
+    expect(alert).not.toHaveTextContent('permission denied')
+  })
+
+  it('shows admins the real error with a retry that refetches', async () => {
     mockStats.mockRejectedValueOnce({ message: 'permission denied for table weekly_scores', code: '42501' })
     mockStats.mockResolvedValueOnce(fullSeason)
-    render(<PlayerStatsModal selected={pick()} onClose={() => {}} />)
+    render(<PlayerStatsModal selected={pick()} onClose={() => {}} showErrorDetails />)
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('permission denied for table weekly_scores') // plain object, not an Error

@@ -18,11 +18,12 @@ interface PlayerStatsModalProps {
   onClose: () => void
   onSelectWeek?: (weekNumber: number) => void // jump to that week in Weekly Results
   renderExtra?: (player: PlayerScore) => React.ReactNode // content under the stats
-  onSignIn?: () => void // when given, unclaimed players show a "claim your profile" prompt that calls this
+  onSignIn?: () => void // when given, unclaimed players show a "claim this player" prompt that calls this
+  showErrorDetails?: boolean // admins see the database's error text
 }
 
 // Owns data, focus/scroll behaviour and the exit transition; PlayerStatsDialog does the rendering.
-export const PlayerStatsModal: React.FC<PlayerStatsModalProps> = ({ selected, onClose, onSelectWeek, renderExtra, onSignIn }) => {
+export const PlayerStatsModal: React.FC<PlayerStatsModalProps> = ({ selected, onClose, onSelectWeek, renderExtra, onSignIn, showErrorDetails = false }) => {
   const panelRef = useRef<HTMLDivElement>(null)
   // Keep the last player mounted while the exit transition plays
   const [lingering, setLingering] = useState<SelectedPlayer | null>(null)
@@ -59,6 +60,7 @@ export const PlayerStatsModal: React.FC<PlayerStatsModalProps> = ({ selected, on
       onSelectWeek={onSelectWeek}
       extra={renderExtra?.(current.player)}
       onSignIn={onSignIn}
+      showErrorDetails={showErrorDetails}
     />
   )
 }

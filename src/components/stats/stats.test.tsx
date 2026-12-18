@@ -40,7 +40,7 @@ describe('SeasonSparkline', () => {
     // Tap = focus then click; the value must stay visible rather than toggling off
     await userEvent.click(screen.getByLabelText('Week 3: did not attend'))
     expect(screen.getByText('Did not attend')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('img')) // tapping elsewhere clears it
+    await userEvent.click(screen.getByRole('group')) // tapping elsewhere clears it
     expect(screen.queryByText('Did not attend')).toBeNull()
   })
 

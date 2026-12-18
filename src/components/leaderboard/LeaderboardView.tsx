@@ -1,13 +1,18 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { PlayerScore } from '@/types/leaderboard'
 import type { RankMovement } from '@/utils/ranking'
 import { ClaimSection } from '@/components/claims/ClaimSection'
-import { LeaderboardTable } from '@/components/LeaderboardTable'
+import { LeaderboardTable, filterRanked } from '@/components/LeaderboardTable'
 import { PlayerStatsModal, type SelectedPlayer } from '@/components/PlayerStatsModal'
 import { LeaderboardToolbar } from '@/components/leaderboard/LeaderboardToolbar'
 import { SeasonHeader } from '@/components/leaderboard/SeasonHeader'
 import { StandingsStatus } from '@/components/leaderboard/StandingsStatus'
+import { StandingsLegend } from '@/components/leaderboard/StandingsLegend'
 import { HolidayBreakBanner } from '@/components/leaderboard/HolidayBreakBanner'
+import { rowId } from '@/components/leaderboard/LeaderboardRow'
+import { useConfirm } from '@/components/ui/useConfirm'
+import { useMyPlayer } from '@/hooks/useMyPlayer'
+import { useJumpToRow } from '@/hooks/useJumpToRow'
 import type { HolidayBreak } from '@/utils/pairNights'
 
 interface LeaderboardViewProps {
@@ -20,9 +25,11 @@ interface LeaderboardViewProps {
   isConfigured: boolean
   /** Signed-in users who can claim see the claim box; everyone else (configured) gets a sign-in prompt. */
   canClaim: boolean
+  /** Highest recorded week, for "After week 5 of 8". */
+  latestWeek?: number | null
   onRefresh: () => void
-  /** Demo mode only. Returns true when the data was reset (the admin confirmed). */
-  onResetDemo: () => boolean
+  /** Demo mode only: resets the standings. The view asks first. */
+  onResetDemo: () => void
   onRecordWeek: () => void
   onOpenWeek: (week: number) => void
   onSignIn: () => void
@@ -36,28 +43,43 @@ interface LeaderboardViewProps {
 export function LeaderboardView(p: LeaderboardViewProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [statsPlayer, setStatsPlayer] = useState<SelectedPlayer | null>(null)
+  const { confirm, dialog } = useConfirm()
+  const mine = useMyPlayer()
+  const myPlayerId = mine && p.players.some((pl) => pl.id === mine.id) ? mine.id : null
+  const clearSearch = useCallback(() => setSearchQuery(''), [])
+  const jumpToMe = useJumpToRow(myPlayerId ? rowId(myPlayerId) : null, clearSearch)
+  const shown = useMemo(() => filterRanked(p.players, searchQuery).length, [p.players, searchQuery])
+
+  const resetDemo = async () => {
+    const ok = await confirm({
+      title: 'Reset the demo standings?',
+      body: 'The leaderboard goes back to the sample players. This only affects this browser.',
+      confirmLabel: 'Reset',
+      tone: 'danger',
+    })
+    if (!ok) return
+    p.onResetDemo()
+    setSearchQuery('')
+  }
 
   return (
-    <div className="flex flex-col gap-8">
-      <SeasonHeader players={p.players} />
+    <div className="flex flex-col gap-4 sm:gap-8">
+      <SeasonHeader players={p.players} latestWeek={p.latestWeek ?? null} paused={!!p.holidayBreak} />
 
       {p.holidayBreak && <HolidayBreakBanner holidayBreak={p.holidayBreak} onOpenPairs={p.onOpenPairs} />}
-
-      <p className="text-ink-soft max-w-prose">
-        Official season leaderboard ranked by total points. Database-computed from weekly attendance & scores.
-      </p>
 
       <LeaderboardToolbar
         searchQuery={searchQuery}
         onSearch={setSearchQuery}
+        shown={shown}
+        total={p.players.length}
         isAdmin={p.isAdmin}
         isConfigured={p.isConfigured}
         refreshing={p.loading}
         onRecordWeek={p.onRecordWeek}
         onRefresh={p.onRefresh}
-        onResetDemo={() => {
-          if (p.onResetDemo()) setSearchQuery('')
-        }}
+        onResetDemo={() => void resetDemo()}
+        onJumpToMe={myPlayerId ? jumpToMe : undefined}
       />
 
       <StandingsStatus
@@ -70,12 +92,20 @@ export function LeaderboardView(p: LeaderboardViewProps) {
       />
 
       {p.players.length > 0 && (
-        <section aria-label="Season Standings Table">
-          <LeaderboardTable players={p.players} searchQuery={searchQuery} onSelectPlayer={setStatsPlayer} movement={p.movement} />
+        <section aria-label="Season standings" className="flex flex-col gap-3">
+          <LeaderboardTable
+            players={p.players}
+            searchQuery={searchQuery}
+            onSelectPlayer={setStatsPlayer}
+            movement={p.movement}
+            myPlayerId={myPlayerId}
+          />
+          <StandingsLegend />
           <PlayerStatsModal
             selected={statsPlayer}
             onClose={() => setStatsPlayer(null)}
             onSelectWeek={p.onOpenWeek}
+            showErrorDetails={p.isAdmin}
             renderExtra={(player) => <ClaimSection playerId={player.id} playerName={player.name} />}
             onSignIn={
               p.isConfigured && !p.canClaim
@@ -88,6 +118,7 @@ export function LeaderboardView(p: LeaderboardViewProps) {
           />
         </section>
       )}
+      {dialog}
     </div>
   )
 }
