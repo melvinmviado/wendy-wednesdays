@@ -1,21 +1,40 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CourtData, PlayerScore } from '@/types/leaderboard'
 import { getSeatedPlayerIds, moveOrSwapPlayers, seatPlayer, unseatPlayer } from '@/utils/weeklyEntry'
+import { findPlayerSeat, findSlot, swapCourtTeams, type SlotPosition } from '@/utils/weekEntryHelpers'
 
 /** Shown for a seated player who isn't on the roster (archived, or the roster hasn't loaded yet). */
 export const UNKNOWN_PLAYER = 'Archived player'
 
+/** What a removal needs to be undone. */
+export interface Removal {
+  playerId: string
+  playerName: string
+  slotId: string
+  courtNumber: number
+  before: CourtData[]
+  after: CourtData[]
+}
+
 /**
  * The court board of the weekly-entry screen: who sits where, the points per team, and the two
  * tap selections (an empty slot targeted for the next roster tap, a seated slot picked to swap,
- * move or remove). Court placement is the only record of attendance. Loading and saving a week
- * live in useWeeklyEntry.
+ * move or remove). Court placement is the only record of attendance. Confirms, loading and saving
+ * live in useWeeklyEntry; everything here acts at once.
  */
 export function useCourtBoard(roster: PlayerScore[]) {
   // Each court has 2 teams of 2 players: the 1st place team and the 2nd place team
-  const [courts, setCourts] = useState<CourtData[]>([])
+  const [courts, setCourtsState] = useState<CourtData[]>([])
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null)
   const [pickedSlotId, setPickedSlotId] = useState<string | null>(null)
+  // The latest board, also between a change and the next render (quick add seats after an await)
+  const courtsRef = useRef(courts)
+
+  const setCourts = useCallback((next: CourtData[] | ((prev: CourtData[]) => CourtData[])) => {
+    const value = typeof next === 'function' ? next(courtsRef.current) : next
+    courtsRef.current = value
+    setCourtsState(value)
+  }, [])
 
   const clearSelection = () => {
     setSelectedSlotId(null)
@@ -27,7 +46,7 @@ export function useCourtBoard(roster: PlayerScore[]) {
     setCourts(next)
     setSelectedSlotId(null)
     setPickedSlotId(null)
-  }, [])
+  }, [setCourts])
 
   // Fill in names for players seated before the roster arrived
   useEffect(() => {
@@ -45,7 +64,7 @@ export function useCourtBoard(roster: PlayerScore[]) {
       }))
       return changed ? next : prev
     })
-  }, [roster])
+  }, [roster, setCourts])
 
   // Court placement is the single source of truth for attendance (derived, never duplicated)
   const attendedPlayerIds = useMemo(() => getSeatedPlayerIds(courts), [courts])
@@ -61,26 +80,19 @@ export function useCourtBoard(roster: PlayerScore[]) {
     return null
   }, [courts])
 
-  // Seat everyone on the roster in order (replaces the current placement, so confirm first)
-  const handleSelectAll = () => {
-    if (
-      attendedPlayerIds.size > 0 &&
-      !window.confirm('Seat everyone in roster order? This replaces the current court placement.')
-    ) {
-      return
-    }
-    replaceCourts(roster.reduce((acc, p) => seatPlayer(acc, p), [] as CourtData[]))
-  }
+  /** Seat everyone on the roster in order (replaces the current placement; the caller confirms). */
+  const seatAll = () => replaceCourts(roster.reduce((acc, p) => seatPlayer(acc, p), [] as CourtData[]))
 
-  /** Seat a player in the next open slot (used after a quick add). */
-  const seat = (player: Pick<PlayerScore, 'id' | 'name'>) => setCourts((prev) => seatPlayer(prev, player))
-
-  // Tap an unseated roster name to seat them: the targeted empty slot if any, else the next slot
-  // (adds a court when every slot is full)
-  const handleBenchPlayerTap = (player: PlayerScore) => {
-    const target = selectedSlotId
-    setCourts((prev) => seatPlayer(prev, player, target))
+  /**
+   * Seat a player in `targetSlotId` if it is empty, else the next open slot (adds a court when every
+   * slot is full). Returns where they landed, or null if they were already seated.
+   */
+  const seat = (player: Pick<PlayerScore, 'id' | 'name'>, targetSlotId: string | null = null): SlotPosition | null => {
+    if (findPlayerSeat(courtsRef.current, player.id)) return null
+    const next = seatPlayer(courtsRef.current, player, targetSlotId)
+    setCourts(next)
     clearSelection()
+    return findPlayerSeat(next, player.id)
   }
 
   // Tap a court slot. Seated: pick it (then tap another seated slot to swap, or an empty slot to
@@ -101,21 +113,39 @@ export function useCourtBoard(roster: PlayerScore[]) {
     }
   }
 
-  // Remove a player from their slot (they become absent unless re-seated)
-  const handleRemoveFromSlot = (slotId: string) => {
-    const playerId = courts.flatMap((c) => c.slots).find((s) => s.slotId === slotId)?.playerId
-    if (!playerId) return
-    setCourts((prev) => unseatPlayer(prev, playerId))
+  /** Remove a player from their slot (absent unless re-seated). Returns what undoRemove needs. */
+  const removeFromSlot = (slotId: string): Removal | null => {
+    const before = courtsRef.current
+    const slot = before.flatMap((c) => c.slots).find((s) => s.slotId === slotId)
+    const pos = findSlot(before, slotId)
+    if (!slot?.playerId || !pos) return null
+    const after = unseatPlayer(before, slot.playerId)
+    setCourts(after)
     setPickedSlotId(null)
+    return { playerId: slot.playerId, playerName: slot.playerName ?? UNKNOWN_PLAYER, slotId, courtNumber: pos.courtNumber, before, after }
   }
 
-  // Adjust points for a whole team (both partners share the place)
-  const handleAdjustTeamPoints = (courtNum: number, teamPlace: 1 | 2, delta: number) => {
+  /**
+   * Put a removed player back. Nothing changed since: the exact board from before. Otherwise they
+   * go back to their old slot if it is still open (else the next one), unless already re-seated.
+   */
+  const undoRemove = (r: Removal) => {
+    if (courtsRef.current === r.after) {
+      setCourts(r.before)
+      return
+    }
+    if (findPlayerSeat(courtsRef.current, r.playerId)) return
+    setCourts((prev) => seatPlayer(prev, { id: r.playerId, name: r.playerName }, r.slotId))
+  }
+
+  /** Set a team's points (both partners share the place). Never below 0. */
+  const setTeamPoints = (courtNum: number, teamPlace: 1 | 2, points: number) => {
+    const newPts = Math.max(0, Math.round(points))
     setCourts((prev) =>
       prev.map((court) => {
         if (court.courtNumber !== courtNum) return court
         const key = teamPlace === 1 ? 'firstPlacePoints' : 'secondPlacePoints'
-        const newPts = Math.max(0, court[key] + delta)
+        if (court[key] === newPts) return court
         return {
           ...court,
           [key]: newPts,
@@ -125,9 +155,21 @@ export function useCourtBoard(roster: PlayerScore[]) {
     )
   }
 
-  // Send everyone back to the bench (courts and their points stay)
-  const handleResetCourtAssignments = () => {
-    if (!window.confirm('Reset all court assignments back to the bench?')) return
+  // Adjust points for a whole team by a step
+  const handleAdjustTeamPoints = (courtNum: number, teamPlace: 1 | 2, delta: number) => {
+    const court = courtsRef.current.find((c) => c.courtNumber === courtNum)
+    if (!court) return
+    setTeamPoints(courtNum, teamPlace, (teamPlace === 1 ? court.firstPlacePoints : court.secondPlacePoints) + delta)
+  }
+
+  /** Swap a court's 1st and 2nd place teams; points stay with the places. */
+  const swapTeams = (courtNum: number) => {
+    setCourts((prev) => swapCourtTeams(prev, courtNum))
+    clearSelection()
+  }
+
+  /** Send everyone back to the bench (courts and their points stay; the caller confirms). */
+  const resetSeating = () => {
     setCourts((prev) => prev.map((c) => ({ ...c, slots: c.slots.map((s) => ({ ...s, playerId: null, playerName: null })) })))
     clearSelection()
   }
@@ -141,11 +183,13 @@ export function useCourtBoard(roster: PlayerScore[]) {
     attendedPlayerIds,
     nextEmptySlot,
     seat,
-    handleSelectAll,
-    handleBenchPlayerTap,
+    seatAll,
     handleSlotTap,
-    handleRemoveFromSlot,
+    removeFromSlot,
+    undoRemove,
+    setTeamPoints,
     handleAdjustTeamPoints,
-    handleResetCourtAssignments,
+    swapTeams,
+    resetSeating,
   }
 }
