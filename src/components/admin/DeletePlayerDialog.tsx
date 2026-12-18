@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, type RefObject } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import type { PlayerScore } from '../../types/leaderboard'
 import { getPlayerScoreCount } from '../../data/players'
@@ -14,12 +14,14 @@ interface DeletePlayerDialogProps {
   /** Offered for active players. Omit for players who are already archived. */
   onArchiveInstead?: () => void
   onClose: () => void
+  /** Focus lands here after a delete: the row that opened the dialog is gone. */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 /** Case and surrounding spaces don't matter: phones capitalise and autocorrect. */
 export const deleteNameMatches = (typed: string, name: string) => typed.trim().toLowerCase() === name.trim().toLowerCase()
 
-export const DeletePlayerDialog: React.FC<DeletePlayerDialogProps> = ({ player, onConfirm, onArchiveInstead, onClose }) => {
+export const DeletePlayerDialog: React.FC<DeletePlayerDialogProps> = ({ player, onConfirm, onArchiveInstead, onClose, returnFocusRef }) => {
   const [typed, setTyped] = useState('')
   const [weeks, setWeeks] = useState<number | null>(null)
   const [countFailed, setCountFailed] = useState(false)
@@ -55,7 +57,7 @@ export const DeletePlayerDialog: React.FC<DeletePlayerDialogProps> = ({ player, 
   }
 
   return (
-    <ModalShell title={`Delete ${player.name}?`} onClose={busy ? () => {} : onClose} closeOnBackdrop={false}>
+    <ModalShell title={`Delete ${player.name}?`} onClose={busy ? () => {} : onClose} closeOnBackdrop={false} returnFocusRef={returnFocusRef}>
       <form onSubmit={confirm} className="mt-3 flex flex-col gap-4" noValidate>
         <div className="flex gap-3 rounded-lg border border-brand bg-brand-soft p-3 text-sm text-ink">
           <AlertTriangle className="h-5 w-5 shrink-0 text-brand-hover" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { CalendarX2, Pencil } from 'lucide-react'
 import { useWeeklyResults } from '@/hooks/useWeeklyResults'
@@ -56,6 +56,11 @@ export function WeeklyResultsScreen({ isAdmin, initialWeek = null, onWeekChange 
   // Fall back to the latest visible week when nothing (or a now-hidden week) is selected
   const week = visible.find((w) => w.weekNumber === selected) ?? visible[visible.length - 1]
   const courts = useMemo(() => (week ? groupByCourt(week.teams) : []), [week])
+  // A linked week that isn't shown (not played yet): the URL and title follow the week on screen
+  const shownWeek = week?.weekNumber
+  useEffect(() => {
+    if (initialWeek !== null && shownWeek !== undefined && shownWeek !== initialWeek) onWeekChange?.(shownWeek)
+  }, [initialWeek, shownWeek, onWeekChange])
   const tabs = useTabs({
     values: visible.map((w) => String(w.weekNumber)),
     value: String(week?.weekNumber ?? ''),

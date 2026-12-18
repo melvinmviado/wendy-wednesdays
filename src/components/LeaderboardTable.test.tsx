@@ -25,6 +25,19 @@ describe('LeaderboardTable', () => {
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ rank: 1, tied: false, player: expect.objectContaining({ id: 'a' }) }))
   })
 
+  it('a click anywhere on the row opens stats once, without the row becoming a control (RV-P-01)', async () => {
+    const onSelect = vi.fn()
+    render(<LeaderboardTable players={players} onSelectPlayer={onSelect} />)
+    const bob = screen.getByText('Bob Smith').closest('tr')!
+    expect(bob).not.toHaveAttribute('role')
+    expect(bob).not.toHaveClass('relative')
+    await userEvent.click(within(bob).getByText('30'))
+    expect(onSelect).toHaveBeenCalledTimes(1)
+    expect(onSelect).toHaveBeenLastCalledWith(expect.objectContaining({ player: expect.objectContaining({ id: 'b' }) }))
+    await userEvent.click(within(bob).getByRole('button')) // the name button: still exactly one call
+    expect(onSelect).toHaveBeenCalledTimes(2)
+  })
+
   it('shows weeks played: a Wks column and a muted line under the name', () => {
     render(<LeaderboardTable players={players} />)
     expect(screen.getByRole('columnheader', { name: 'Wks' })).toHaveClass('sm:table-cell')

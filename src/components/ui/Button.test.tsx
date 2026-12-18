@@ -20,6 +20,25 @@ describe('Button', () => {
     expect(buttonVariants.primary).not.toContain('hover:bg-brand-hover')
   })
 
+  it('caller classes replace the base class of the same group (RV-S-02)', () => {
+    const cls = (className: string, variant: 'secondary' | 'primary' | 'quiet' = 'secondary') =>
+      buttonClass({ variant, className }).split(' ')
+    expect(cls('hidden sm:inline-flex')).not.toContain('inline-flex')
+    expect(cls('hidden sm:inline-flex')).toEqual(expect.arrayContaining(['hidden', 'sm:inline-flex']))
+    const pressed = cls('bg-raised')
+    expect(pressed).toContain('bg-raised')
+    expect(pressed).not.toContain('bg-surface')
+    expect(pressed).toContain('hover:bg-raised') // other prefixes are left alone
+    expect(cls('min-w-0 px-2 sm:px-4')).not.toContain('px-4')
+    expect(cls('px-2 sm:px-4')).toContain('sm:px-4')
+    const pill = cls('rounded-full font-bold', 'primary')
+    expect(pill).toEqual(expect.arrayContaining(['rounded-full', 'font-bold', 'bg-brand']))
+    expect(pill).not.toContain('rounded-lg')
+    expect(pill).not.toContain('font-semibold')
+    expect(cls('flex-1')).toContain('inline-flex') // flex-1 is sizing, not display
+    expect(buttonClass({ size: 'sm', className: 'min-h-11' }).split(' ')).not.toContain('min-h-8')
+  })
+
   it('md (the default) is a 44 px target', () => {
     expect(buttonClass()).toContain('min-h-11')
     expect(buttonClass({ size: 'sm' })).toContain('min-h-8')

@@ -135,6 +135,19 @@ describe('RsvpDock', () => {
     expect(screen.getByText('Too late to undo: that was already sent.')).toBeInTheDocument()
   })
 
+  it('the dock\'s Undo after an early send says too late and never opens the join confirm (RV-P-04)', async () => {
+    await renderDock('2026-11-24T15:00:00Z')
+    await goingThenCancel()
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange')) // the cancel is sent now; its reply is still pending
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' })
+    await click(within(dock()).getByRole('button', { name: 'Undo' }))
+    expect(screen.queryByRole('group', { name: /Add .* to the run\?/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Too late to undo: that was already sent.').length).toBeGreaterThan(0)
+    await settle()
+    expect(within(dock()).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+  })
+
   it('full: the confirm step is about the waitlist, then shows the place with Cancel', async () => {
     await renderDock('2026-11-24T15:00:00Z', { capacity: 11 })
     expect(within(dock()).getByRole('button', { name: /Wed, Nov 25 · Full/ })).toBeInTheDocument()

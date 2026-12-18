@@ -15,7 +15,7 @@ interface PlayerRowProps {
 }
 
 // Visible from sm up; on a phone the same actions are in the ⋯ menu.
-const quick = buttonClass({ variant: 'quiet', className: 'hidden sm:inline-flex px-3' })
+const quick = buttonClass({ variant: 'quiet', className: 'max-sm:hidden px-3' })
 
 /** One player: name, badges, quick actions (wider screens) and the ⋯ menu. Dimmed and locked while an action runs. */
 export const PlayerRow: React.FC<PlayerRowProps> = ({ player: p, admin, hasAccount }) => {

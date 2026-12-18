@@ -5,7 +5,7 @@ import { MAX_PLAYER_NAME_LENGTH, validatePlayerName } from '../../utils/playerNa
 import { Button } from '@/components/ui/Button'
 import { Field, inputClass } from '@/components/ui/Field'
 import { ArchivedNamesakePrompt } from './ArchivedNamesakePrompt'
-import { findNamesake, tidyPlayerName } from './playerNameMatch'
+import { findNamesake, findNamesakes, tidyPlayerName } from './playerNameMatch'
 
 interface AddPlayerFormProps {
   onAdd: (name: string) => Promise<Result<PlayerScore>>
@@ -14,14 +14,19 @@ interface AddPlayerFormProps {
   /** An archived namesake is offered for restore instead of creating a duplicate. */
   archivedPlayers: PlayerScore[]
   onRestore: (player: PlayerScore) => Promise<boolean>
+  /** The archived list couldn't be loaded, so an archived namesake can't be ruled out. */
+  archivedUnknown?: boolean
 }
 
 /**
  * Inline "Add player" form. Checks the name like Rename does before any round trip, and when an
  * archived player already has it, asks "Restore them?" (Restore / Add anyway). Server errors show under the field.
  */
-export const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAdd, activePlayers, archivedPlayers, onRestore }) => {
+export const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAdd, activePlayers, archivedPlayers, onRestore, archivedUnknown = false }) => {
   const [name, setName] = useState('')
+  // The name the admin was warned about while the archived list was unknown: a second Add creates it
+  const warnedUnknown = useRef<string | null>(null)
+  const [namesakeCount, setNamesakeCount] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [namesake, setNamesake] = useState<PlayerScore | null>(null)
@@ -48,8 +53,18 @@ export const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAdd, activePlaye
       inputRef.current?.focus() // the error is its description, so it is read out
       return
     }
-    const archived = findNamesake(clean, archivedPlayers)
-    if (archived) return setNamesake(archived)
+    const archived = findNamesakes(clean, archivedPlayers)
+    if (archived.length > 0) {
+      setNamesakeCount(archived.length)
+      return setNamesake(archived[0])
+    }
+    if (archivedUnknown && warnedUnknown.current !== clean) {
+      warnedUnknown.current = clean
+      setError("Couldn't check the archived players, so this may add a duplicate of one. Press Add again to add anyway.")
+      inputRef.current?.focus()
+      return
+    }
+    warnedUnknown.current = null
     await create(clean)
   }
 
@@ -89,6 +104,7 @@ export const AddPlayerForm: React.FC<AddPlayerFormProps> = ({ onAdd, activePlaye
       {namesake && (
         <ArchivedNamesakePrompt
           player={namesake}
+          count={namesakeCount}
           busy={busy}
           onRestore={() => void restore(namesake)}
           onAddAnyway={() => void create(tidyPlayerName(name))}

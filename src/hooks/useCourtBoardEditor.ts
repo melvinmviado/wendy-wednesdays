@@ -117,7 +117,7 @@ export function useCourtBoardEditor(sessionDate: string, { toast, api = courtBoa
         return false
       }
       if (isUndo) toastRef.current('success', 'Undone.')
-      else toastRef.current('success', message, undo ? { action: { label: 'Undo', onClick: () => edit(undo, true) }, durationMs: 8000 } : {})
+      else toastRef.current('success', message, undo ? { action: { label: 'Undo', onClick: () => edit(undo, true), expiresAt: null }, durationMs: 8000 } : {})
       return true
     })
   }, [api, sessionDate, enqueue])

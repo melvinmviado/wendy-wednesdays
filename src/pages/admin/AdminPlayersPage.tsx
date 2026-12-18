@@ -17,6 +17,8 @@ export function AdminPlayersPage() {
   const pending = claimQueue.unavailable ? 0 : claimQueue.requests.length
   const linkedIds = useMemo(() => new Set(claimQueue.linked.map((l) => l.playerId)), [claimQueue.linked])
   const claimsRef = useRef<HTMLHeadingElement>(null)
+  // After an archive or delete the row that opened the dialog is gone: focus comes back here
+  const playersHeadingRef = useRef<HTMLHeadingElement>(null)
   const { hash } = useLocation()
 
   // The dashboard's claims badge links here with #claims-heading: bring that section into view and focus.
@@ -38,11 +40,11 @@ export function AdminPlayersPage() {
 
       <section aria-labelledby="add-heading" className="flex flex-col gap-3">
         <h2 id="add-heading" className={heading}>Add player</h2>
-        <AddPlayerForm onAdd={p.add} activePlayers={p.admin.activePlayers} archivedPlayers={p.admin.archived} onRestore={p.admin.restore} />
+        <AddPlayerForm onAdd={p.add} activePlayers={p.admin.activePlayers} archivedPlayers={p.admin.archived} onRestore={p.admin.restore} archivedUnknown={!!p.admin.archivedError} />
       </section>
 
       <section aria-labelledby="players-heading" className="flex flex-col gap-3">
-        <h2 id="players-heading" className={heading}>Players</h2>
+        <h2 id="players-heading" ref={playersHeadingRef} tabIndex={-1} className={heading}>Players</h2>
         <PlayerList
           activeRows={p.activeRows}
           archivedRows={p.archivedRows}
@@ -70,7 +72,7 @@ export function AdminPlayersPage() {
         <ClaimRequestsPanel queue={claimQueue} toast={toasts.push} />
       </section>
 
-      <PlayerAdminDialogs admin={p.admin} roles={p.roles} />
+      <PlayerAdminDialogs admin={p.admin} roles={p.roles} returnFocusRef={playersHeadingRef} />
     </>
   )
 }

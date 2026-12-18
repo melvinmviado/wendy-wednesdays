@@ -3,7 +3,7 @@ import { AlertCircle } from 'lucide-react'
 import { Tabs } from '@/components/ui/Tabs'
 import { useAuth } from '../../context/AuthContext'
 import { useAuthSubmit, type AuthSubmit } from '../../hooks/useAuthSubmit'
-import { peekClaimIntent } from '../../utils/claimIntent'
+import { clearClaimIntent, peekClaimIntent } from '../../utils/claimIntent'
 import { ModalShell } from '../admin/ModalShell'
 import { CheckEmail } from './CheckEmail'
 import { DemoModeNotice } from './DemoModeNotice'
@@ -95,8 +95,15 @@ const AuthDialog: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   const error = raw.error ?? returnError
 
+  // Closed with no sign-in under way: forget "claim X" so the next sign-in (maybe someone else's)
+  // doesn't resume it. Kept after an email was sent, since its link may open in this tab.
+  const dismiss = () => {
+    if (!isSignedIn && !sent) clearClaimIntent()
+    onClose()
+  }
+
   return (
-    <ModalShell title={tab === 'signin' ? 'Sign in' : 'Create your account'} onClose={onClose} closeOnBackdrop={false}>
+    <ModalShell title={tab === 'signin' ? 'Sign in' : 'Create your account'} onClose={dismiss} closeOnBackdrop={false}>
       <p className="mt-1 text-sm text-ink-soft">{subtitle(tab)}</p>
 
       <DemoModeNotice />

@@ -15,7 +15,9 @@ import { useMyPlayer } from '@/hooks/useMyPlayer'
 import { useJumpToRow } from '@/hooks/useJumpToRow'
 import { useResumeClaim } from '@/hooks/useResumeClaim'
 import { clearClaimIntent, rememberClaimIntent } from '@/utils/claimIntent'
-import type { HolidayBreak } from '@/utils/pairNights'
+import { breakStarted, type HolidayBreak } from '@/utils/pairNights'
+import { localDateInZone } from '@/lib/datetime'
+import { SESSION_TIME_ZONE } from '@/utils/rsvpSchedule'
 
 interface LeaderboardViewProps {
   players: PlayerScore[]
@@ -72,7 +74,7 @@ export function LeaderboardView(p: LeaderboardViewProps) {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-8">
-      <SeasonHeader players={p.players} latestWeek={p.latestWeek ?? null} paused={!!p.holidayBreak} />
+      <SeasonHeader players={p.players} latestWeek={p.latestWeek ?? null} paused={breakStarted(p.holidayBreak, localDateInZone(new Date(), SESSION_TIME_ZONE))} />
 
       {p.holidayBreak && <HolidayBreakBanner holidayBreak={p.holidayBreak} onOpenPairs={p.onOpenPairs} />}
 

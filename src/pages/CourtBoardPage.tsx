@@ -55,11 +55,13 @@ export function CourtBoardPage() {
 
   useDocumentTitle(sessionDate ? `Courts · ${formatSessionDate(sessionDate)} · Wendy Wednesdays` : 'Courts · Wendy Wednesdays')
 
+  // Follow the run in both directions once the server clock is known: a TV whose own clock runs
+  // fast lands on next week's run and must come back (RV-P-06)
   useEffect(() => {
-    if (follow && sessionDate && current > sessionDate) {
+    if (follow && sessionDate && !pairs.loading && current !== sessionDate) {
       navigate(`${courtBoardPath(current)}${location.search}`, { replace: true, state: { follow: true } satisfies FollowState })
     }
-  }, [follow, sessionDate, current, navigate, location.search])
+  }, [follow, sessionDate, pairs.loading, current, navigate, location.search])
 
   if (!sessionDate) {
     return (

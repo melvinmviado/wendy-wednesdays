@@ -27,7 +27,12 @@ export function useClaimQueue(enabled: boolean, refreshMs: number = CLAIMS_REFRE
   const [actionError, setActionError] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
+  // A read has succeeded: a later failed refresh then keeps the lists and only warns
+  const [loaded, setLoaded] = useState(false)
   const alive = useRef(true)
+  // Only the latest read may write the lists (an older one could bring back a handled request)
+  const seq = useRef(0)
+  const inFlight = useRef(false)
 
   useEffect(() => {
     alive.current = true
@@ -38,19 +43,25 @@ export function useClaimQueue(enabled: boolean, refreshMs: number = CLAIMS_REFRE
 
   const reload = useCallback(async () => {
     if (!enabled) return
+    const mine = ++seq.current
+    inFlight.current = true
     setLoading(true)
     setError(null)
     try {
       const [r, l] = await Promise.all([fetchPendingClaims(), fetchLinkedPlayers()])
-      if (!alive.current) return
+      if (!alive.current || mine !== seq.current) return
       setRequests(r)
       setLinked(l)
+      setLoaded(true)
     } catch (e) {
-      if (!alive.current) return
+      if (!alive.current || mine !== seq.current) return
       if (isClaimsUnavailable(e)) setUnavailable(true)
       else setError(claimErrorMessage(e))
     } finally {
-      if (alive.current) setLoading(false)
+      if (alive.current && mine === seq.current) {
+        inFlight.current = false
+        setLoading(false)
+      }
     }
   }, [enabled])
 
@@ -61,8 +72,9 @@ export function useClaimQueue(enabled: boolean, refreshMs: number = CLAIMS_REFRE
   // New requests arrive without anyone here acting: re-read on focus and on a slow timer while visible.
   useEffect(() => {
     if (!enabled || unavailable) return
+    // Focus and visibilitychange both fire on return to the tab: one read is enough
     const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void reload()
+      if (document.visibilityState === 'visible' && !inFlight.current) void reload()
     }
     const id = setInterval(refreshIfVisible, refreshMs)
     window.addEventListener('focus', refreshIfVisible)
@@ -104,7 +116,7 @@ export function useClaimQueue(enabled: boolean, refreshMs: number = CLAIMS_REFRE
   const unlink = (playerId: string) =>
     run(playerId, () => unlinkPlayer(playerId), () => setLinked((list) => list.filter((p) => p.playerId !== playerId)))
 
-  return { enabled, requests, linked, loading, error, actionError, busyId, unavailable, reload, approve, reject, unlink }
+  return { enabled, requests, linked, loading, loaded, error, actionError, busyId, unavailable, reload, approve, reject, unlink }
 }
 
 export type ClaimQueue = ReturnType<typeof useClaimQueue>

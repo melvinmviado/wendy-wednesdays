@@ -47,7 +47,7 @@ Checks: `npx tsc -p tsconfig.app.json --noEmit` clean, `npm test` 97 files / 103
 | B2 (WS-11) | Courts status badge on the dashboard | New feature with its own data |
 | B2 | `AdminLayout.test.tsx` "RSVP list" text | Informational; the test passes |
 | B3 | Shared `tidyPlayerName` / `playerNameKey` in `utils/playerName.ts` | Changes name validation for Weekly Entry quick-add; name normalisation mirrors SQL (CLAUDE.md), so it needs its own change |
-| B3 | `RoleBadge` "Role:" wording | Copy decision for the public profile |
+| B3 | `RoleBadge` "Role:" wording | Done after all: B4 changed it to "Badge:" (matches the "Set badge" rename). Noted in review RV-S-10 |
 | B3 (AP-07 rest) | Return to `state.from` after sign-in | Auth flow change (magic links can land on another device) |
 | B4 (PF-03) | Module cache for `useWeeklyResults` | Less needed now: the Results panel stays mounted and a week jump no longer remounts it |
 | B4 | WebP logo | Needs an image editor export |

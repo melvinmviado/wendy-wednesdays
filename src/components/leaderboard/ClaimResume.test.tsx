@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DemoAuthProvider } from '@/context/DemoAuthProvider'
 import type { PlayerScore } from '@/types/leaderboard'
-import { peekClaimIntent } from '@/utils/claimIntent'
+import { peekClaimIntent, rememberClaimIntent } from '@/utils/claimIntent'
 import { LeaderboardView } from './LeaderboardView'
 
 const players: PlayerScore[] = [
@@ -53,7 +53,7 @@ describe('claiming a player after signing in', () => {
 
   it('drops the intent when the reopened sheet is closed', async () => {
     const user = userEvent.setup()
-    sessionStorage.setItem('wendy_claim_intent', JSON.stringify({ playerId: 'p1', playerName: 'Ada' }))
+    rememberClaimIntent({ playerId: 'p1', playerName: 'Ada' })
     render(view(true))
     expect(await screen.findByRole('dialog', { name: /Ada/ })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Close' }))
@@ -61,7 +61,7 @@ describe('claiming a player after signing in', () => {
   })
 
   it('forgets a player who is no longer on the board', () => {
-    sessionStorage.setItem('wendy_claim_intent', JSON.stringify({ playerId: 'gone', playerName: 'Cy' }))
+    rememberClaimIntent({ playerId: 'gone', playerName: 'Cy' })
     render(view(true))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(peekClaimIntent()).toBeNull()

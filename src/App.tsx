@@ -21,6 +21,7 @@ import { RsvpDock } from './components/rsvp/RsvpDock'
 import { FixedPairingView } from './components/pairs/FixedPairingView'
 import { useHomeTabs, type HomeView } from './hooks/useHomeTabs'
 import { usePairNights } from './hooks/usePairNights'
+import { clearClaimIntent } from './utils/claimIntent'
 
 const TITLES: Record<HomeView, string> = {
   leaderboard: 'Leaderboard',
@@ -66,6 +67,7 @@ export default function App() {
   }
 
   const signOutHome = () => {
+    clearClaimIntent() // the next person on this device mustn't inherit "claim X"
     signOut()
     home.select('leaderboard')
   }

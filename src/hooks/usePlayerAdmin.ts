@@ -139,7 +139,8 @@ export function usePlayerAdmin({ enabled, players, setPlayers, toast, refresh }:
       const archivedPlayer = { ...player, archivedAt: res.data.archivedAt ?? new Date().toISOString() }
       toast.push('success', `${player.name} archived.`, {
         durationMs: ARCHIVE_UNDO_MS,
-        action: { label: 'Undo', onClick: () => void restoreRef.current(archivedPlayer) },
+        // Restoring is an ordinary call, so the Undo has no deadline: hover or focus keeps it
+        action: { label: 'Undo', onClick: () => void restoreRef.current(archivedPlayer), expiresAt: null },
       })
       refresh()
     }

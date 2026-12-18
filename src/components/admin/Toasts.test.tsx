@@ -144,4 +144,28 @@ describe('Toasts', () => {
     expect(screen.queryByText('Too slow.')).not.toBeInTheDocument()
     expect(screen.getByText('Could not save.')).toBeInTheDocument()
   })
+
+  it('an Undo with expiresAt: null has no deadline: hovering keeps it (RV-S-07)', () => {
+    render(<Harness />)
+    act(() => void api.push('success', 'Ada archived.', { durationMs: 8000, action: { label: 'Undo', onClick: () => undefined, expiresAt: null } }))
+    fireEvent.mouseEnter(toastOf('Ada archived.'))
+    advance(20_000)
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+  })
+
+  it('keeps at most three error toasts, dropping the oldest (RV-S-08)', () => {
+    render(<Harness />)
+    for (const n of [1, 2, 3, 4, 5]) act(() => void api.push('error', `Failed ${n}.`))
+    expect(screen.queryByText('Failed 2.')).not.toBeInTheDocument()
+    expect(screen.getAllByText(/^Failed \d\.$/).map((e) => e.textContent)).toEqual(['Failed 3.', 'Failed 4.', 'Failed 5.'])
+  })
+
+  it('"too late" keeps keyboard focus in the toast, on Dismiss (RV-S-06)', () => {
+    render(<Harness />)
+    act(() => void api.push('success', "You're out.", { durationMs: 5000, action: { label: 'Undo', onClick: () => false } }))
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    act(() => undo.focus())
+    fireEvent.click(undo)
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toHaveFocus()
+  })
 })

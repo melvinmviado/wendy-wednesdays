@@ -34,9 +34,45 @@ export interface ButtonClassOptions {
   className?: string
 }
 
-/** The class string of a button, for links and other elements that should look like one. */
+// Utility groups a caller may override. Tailwind orders its CSS by property, not by class order, so
+// two classes of one group on an element (e.g. `px-4` and `px-3`) don't let the later one win.
+// buttonClass therefore drops the base class of a group the caller sets, per variant prefix.
+const OVERRIDE_GROUPS: Array<[group: string, test: RegExp]> = [
+  ['display', /^(hidden|block|inline-block|inline|flex|inline-flex|grid|inline-grid|contents|table)$/],
+  ['bg', /^bg-/],
+  ['px', /^px?-/],
+  ['rounded', /^rounded(-(none|xs|sm|md|lg|xl|2xl|3xl|4xl|full))?$/],
+  ['font-weight', /^font-(thin|extralight|light|normal|medium|semibold|bold|extrabold|black)$/],
+  ['min-h', /^min-h-/],
+  ['text-size', /^text-(xs|sm|base|lg|xl|[2-9]xl)$/],
+]
+
+/** "sm:hover:" + "bg" for "sm:hover:bg-raised"; null when the class is in no override group. */
+function groupKey(cls: string): string | null {
+  const cut = cls.lastIndexOf(':')
+  const prefix = cut < 0 ? '' : cls.slice(0, cut + 1)
+  const utility = cls.slice(cut + 1).replace(/^!|!$/g, '')
+  const hit = OVERRIDE_GROUPS.find(([, test]) => test.test(utility))
+  // `p-2` also replaces the base `px-*`
+  return hit ? prefix + hit[0] : null
+}
+
+/** Joins the base classes and the caller's, the caller's winning within each override group. */
+export function mergeButtonClasses(base: string, extra: string): string {
+  const own = extra.split(/\s+/).filter(Boolean)
+  const taken = new Set(own.map(groupKey).filter((k): k is string => k !== null))
+  const kept = base.split(/\s+/).filter((c) => c && !taken.has(groupKey(c) ?? ''))
+  return [...kept, ...own].join(' ')
+}
+
+/**
+ * The class string of a button, for links and other elements that should look like one.
+ * `className` overrides display, background, horizontal padding, radius, font weight, min-height
+ * and text size; other same-property overrides (e.g. a text or border colour) still need a variant.
+ */
 export function buttonClass({ variant = 'secondary', size = 'md', block = false, className }: ButtonClassOptions = {}): string {
-  return [buttonBase, buttonSizes[size], buttonVariants[variant], block ? 'w-full' : '', className ?? ''].filter(Boolean).join(' ')
+  const base = [buttonBase, buttonSizes[size], buttonVariants[variant], block ? 'w-full' : ''].filter(Boolean).join(' ')
+  return className ? mergeButtonClasses(base, className) : base
 }
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Omit<ButtonClassOptions, 'className'> {

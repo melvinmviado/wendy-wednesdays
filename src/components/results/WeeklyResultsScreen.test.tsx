@@ -52,6 +52,13 @@ describe('WeeklyResultsScreen', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Week 1' })).toBeInTheDocument()
   })
 
+  it('a linked week that is not shown moves the URL to the week on screen (RV-P-05)', () => {
+    const onWeekChange = vi.fn()
+    render(screenFor({ initialWeek: 7, onWeekChange }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Week 3' })).toBeInTheDocument()
+    expect(onWeekChange).toHaveBeenCalledWith(3)
+  })
+
   it('gives admins an Edit link to that week in results entry', () => {
     render(screenFor({ initialWeek: 2, isAdmin: true }))
     expect(screen.getByRole('link', { name: 'Edit week 2' })).toHaveAttribute('href', '/admin/results?week=2')

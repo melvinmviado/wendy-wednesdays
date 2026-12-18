@@ -20,6 +20,8 @@ Batch B0 of the UI audit plan (`../SUMMARY.md`). New code imports from `@/compon
 | `hooks/useBackdropClose` | `useBackdropClose(onClose, enabled?)`: spread on a backdrop. Closes only when the press started and ended on it | `<div className="fixed inset-0" {...useBackdropClose(close)}>` |
 | `admin/ModalShell` | Same path and exports. New props: `closeOnBackdrop` (default true), `returnFocusRef`, `initialFocusRef`. The title labels the dialog. 44 px Close. New `modalBtnPrimary`; `modalBtnQuiet` = secondary; `modalBtnDanger` = danger | `<ModalShell title="Rename" onClose={close} closeOnBackdrop={false}>` |
 
+**Overrides (review fix RV-S-02):** Tailwind orders its CSS by property, not by class order, so `className="px-3"` next to the base `px-4` used to lose. `buttonClass` now drops the base class of the same group, per variant prefix, for display, background, horizontal padding (`px-*`, `p-*`), radius, font weight, `min-h-*` and text size. Other same-property overrides (text or border colour) still don't win: add a variant instead. To hide a button below a width, use `max-sm:hidden`.
+
 `appStyles` (`btn`, `btnQuiet`, `btnBrand`), `modalBtn*` and `authBtn*` are 44 px now and use the brand-strong hover. `weekly/styles` keeps its geometry and gets the new hover, and `btnGhost` gets `min-h-11`.
 
 ## Tokens (measured with the WCAG formula)

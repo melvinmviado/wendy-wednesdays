@@ -68,10 +68,16 @@ export const ClaimRequestsPanel: React.FC<ClaimRequestsPanelProps> = ({ queue, t
     )
   }
   if (loading && requests.length === 0 && linked.length === 0) return <LoadingState label="Loading claims…" />
-  if (error) return <Alert tone="error" title="Couldn't load claims" onRetry={() => void reload()}>{error}</Alert>
+  // Only the first load replaces the panel; a failed refresh keeps the lists (and any open question)
+  if (error && !queue.loaded) return <Alert tone="error" title="Couldn't load claims" onRetry={() => void reload()}>{error}</Alert>
 
   return (
     <div className="flex flex-col gap-5">
+      {error && (
+        <Alert tone="warning" title="Couldn't refresh claims" onRetry={() => void reload()}>
+          Showing the list from the last successful load. {error}
+        </Alert>
+      )}
       {actionError && !toast && <Alert tone="error">{actionError}</Alert>}
       <section aria-labelledby="pending-claims-heading" className="flex flex-col gap-2">
         <h3 id="pending-claims-heading" ref={headings.request} tabIndex={-1} className={heading}>

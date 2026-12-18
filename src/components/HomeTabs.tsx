@@ -45,13 +45,16 @@ export function HomeTabs({ tabs, view, onSelect, focusToken, panels, keepMounted
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusToken])
 
+  const isMounted = (value: HomeView) => value === view || (keepMounted.includes(value) && visited.has(value))
+
   return (
     <>
       <div {...listProps} aria-label="Home sections" className="flex w-full max-w-md rounded-xl border border-line bg-surface p-1">
         {tabs.map(({ value, label, icon: Icon }) => {
-          const tab = getTabProps(value)
+          // aria-controls only points at a panel that is in the page (RV-P-09)
+          const { 'aria-controls': controls, ...tab } = getTabProps(value)
           return (
-            <button key={value} {...tab} className={tabClass(tab['aria-selected'])}>
+            <button key={value} {...tab} aria-controls={isMounted(value) ? controls : undefined} className={tabClass(tab['aria-selected'])}>
               {/* Icons only from sm up, so the bar looks the same with two tabs or three */}
               {Icon && <Icon className="hidden h-4 w-4 shrink-0 sm:block" aria-hidden="true" />}
               <span>{label}</span>
@@ -60,8 +63,8 @@ export function HomeTabs({ tabs, view, onSelect, focusToken, panels, keepMounted
         })}
       </div>
       {tabs.map(({ value }) => {
+        if (!isMounted(value)) return null
         const current = value === view
-        if (!current && !(keepMounted.includes(value) && visited.has(value))) return null
         return (
           <div
             key={value}

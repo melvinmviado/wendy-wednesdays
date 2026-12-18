@@ -3,6 +3,7 @@ import { demoPairNight } from '@/data/pairNightsDemo'
 import type { PairNight, PairTeam } from '@/types/pairs'
 import {
   addDays,
+  breakStarted,
   defaultPairNight,
   getHolidayBreak,
   getNonCountingNightsNear,
@@ -49,6 +50,16 @@ describe('defaultPairNight', () => {
     expect(defaultPairNight(both, new Date('2026-12-20T00:00:00Z'))?.sessionDate).toBe('2026-12-23')
     expect(defaultPairNight(both, new Date('2026-12-24T03:00:00Z'))?.sessionDate).toBe('2026-12-30')
     expect(defaultPairNight(both, new Date('2027-01-01T00:00:00Z'))).toBeNull()
+  })
+})
+
+describe('breakStarted (RV-P-07)', () => {
+  const hb = { dates: ['2026-12-23', '2026-12-30'], resumesOn: '2027-01-06', allFixedPairs: true }
+  it('is false while the banner is only announcing the break, true from its first night', () => {
+    expect(breakStarted(hb, '2026-12-18')).toBe(false)
+    expect(breakStarted(hb, '2026-12-23')).toBe(true)
+    expect(breakStarted(hb, '2026-12-31')).toBe(true)
+    expect(breakStarted(null, '2026-12-23')).toBe(false)
   })
 })
 

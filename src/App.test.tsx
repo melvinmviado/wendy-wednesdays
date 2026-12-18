@@ -41,6 +41,9 @@ describe('home tabs', () => {
     expect(results).toHaveAttribute('tabindex', '-1')
     expect(screen.getByRole('tabpanel', { name: 'Leaderboard' })).toBeInTheDocument()
     expect(document.title).toBe('Leaderboard · Wendy Wednesdays')
+    // aria-controls only names a panel that exists (RV-P-09)
+    expect(document.getElementById(board.getAttribute('aria-controls')!)).not.toBeNull()
+    expect(results).not.toHaveAttribute('aria-controls')
 
     board.focus()
     await userEvent.keyboard('{ArrowRight}')

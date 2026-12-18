@@ -5,6 +5,8 @@ import type { TabItem } from '@/components/ui/Tabs'
 import type { PairNightsState } from '@/hooks/usePairNights'
 import type { HolidayBreak } from '@/utils/pairNights'
 import { parseSeasonWeek } from '@/utils/playerStats'
+import { localDateInZone } from '@/lib/datetime'
+import { SESSION_TIME_ZONE } from '@/utils/rsvpSchedule'
 
 export type HomeView = 'leaderboard' | 'weekly-results' | 'fixed-pairs'
 
@@ -30,7 +32,7 @@ function readSnapshot(): { pairsTab: boolean; holidayBreak: HolidayBreak | null 
   try {
     const s = JSON.parse(localStorage.getItem(HOME_SNAPSHOT_KEY) ?? 'null') as Snapshot | null
     if (!s) return { pairsTab: false, holidayBreak: null }
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localDateInZone(new Date(), SESSION_TIME_ZONE) // resumesOn is a Toronto date
     // Something that is over by date never comes back from the snapshot
     const holidayBreak = s.holidayBreak && s.holidayBreak.resumesOn > today ? s.holidayBreak : null
     return { pairsTab: typeof s.pairsUntil === 'number' && s.pairsUntil > Date.now(), holidayBreak }

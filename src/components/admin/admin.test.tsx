@@ -244,6 +244,23 @@ describe('AddPlayerForm', () => {
     expect(onAdd).toHaveBeenCalledWith('Jordan Hayes')
   })
 
+  it('says when several archived players share the name (RV-S-04)', async () => {
+    const twin: PlayerScore = { ...jordan, id: '8', totalPoints: 4, weeksPlayed: 1 }
+    render(<AddPlayerForm onAdd={vi.fn()} activePlayers={[]} archivedPlayers={[jordan, twin]} onRestore={vi.fn(async () => true)} />)
+    await userEvent.type(screen.getByLabelText('Player name'), 'Jordan Hayes{Enter}')
+    expect(screen.getByText(/2 archived players have this name\. This one has 30 points over 4 weeks/)).toBeInTheDocument()
+  })
+
+  it('warns once before adding when the archived list could not be checked (RV-S-04)', async () => {
+    const onAdd = vi.fn(async (name: string) => ({ ok: true as const, data: { id: 'n', name, weeksPlayed: 0, totalPoints: 0 } }))
+    render(<AddPlayerForm onAdd={onAdd} activePlayers={[]} archivedPlayers={[]} onRestore={vi.fn(async () => true)} archivedUnknown />)
+    await userEvent.type(screen.getByLabelText('Player name'), 'Cy Young{Enter}')
+    expect(screen.getByText(/Couldn't check the archived players/)).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(onAdd).toHaveBeenCalledWith('Cy Young')
+  })
+
   it('collapses spaces in a new name', async () => {
     const { onAdd, input } = setup()
     await userEvent.type(input, '  Cy   Young {Enter}')

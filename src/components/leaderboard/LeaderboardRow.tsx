@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { BadgeCheck } from 'lucide-react'
 import type { RankedPlayer, RankMovement as Movement } from '@/utils/ranking'
 import { Avatar } from '@/components/Avatar'
@@ -23,18 +24,31 @@ const weeks = (n: number) => `${n} ${n === 1 ? 'wk' : 'wks'}`
 export const rowId = (playerId: string) => `standings-row-${playerId}`
 
 /**
- * One standings row. The player name is a real button that is stretched over the whole row
- * (after:absolute on the relative <tr>), so pointer users can still tap anywhere on it while
- * table navigation reads the plain cells.
+ * One standings row. The player name is a real button (keyboard and screen readers). Pointer users
+ * can also click anywhere on the row: the <tr> has a plain onClick, with no role or tabIndex, so
+ * table navigation still reads the plain cells. It doesn't rely on a positioned <tr>, which older
+ * WebKit doesn't treat as a containing block.
  */
 export function LeaderboardRow({ player, movement, isMe, onSelect }: LeaderboardRowProps) {
   const podium = player.totalPoints > 0 ? TONES[player.rank] : undefined
   const tone = podium ?? { row: 'hover:bg-raised', ink: 'text-ink' }
   const points = player.totalPoints.toLocaleString()
   const nameClass = `block truncate ${podium ? `font-bold ${tone.ink}` : 'font-semibold text-ink'}`
+  // The name button handles its own clicks (and Enter/Space); ignore those and text selections here
+  const onRowClick = onSelect
+    ? (e: MouseEvent<HTMLTableRowElement>) => {
+        if ((e.target as Element).closest('button, a, input')) return
+        if (window.getSelection()?.toString()) return
+        onSelect()
+      }
+    : undefined
 
   return (
-    <tr id={rowId(player.id)} className={`relative transition-colors ${tone.row} ${isMe ? 'bg-brand-soft/60' : ''}`}>
+    <tr
+      id={rowId(player.id)}
+      onClick={onRowClick}
+      className={`transition-colors ${onSelect ? 'cursor-pointer' : ''} ${tone.row} ${isMe ? 'bg-brand-soft/60' : ''}`}
+    >
       <td className={`py-3 pl-2 pr-1 text-center align-middle sm:pl-4 ${isMe ? 'shadow-[inset_3px_0_0_var(--color-brand-hover)]' : ''}`}>
         <div className="flex items-center justify-center">
           <RankBadge rank={player.rank} points={player.totalPoints} tied={player.tied} />
@@ -55,7 +69,7 @@ export function LeaderboardRow({ player, movement, isMe, onSelect }: Leaderboard
                   type="button"
                   onClick={onSelect}
                   aria-label={`${player.name}, ${rankLabelSpoken(player.rank, player.tied)}, ${points} points. Open stats`}
-                  className="min-w-0 cursor-pointer rounded text-left after:absolute after:inset-0 after:content-['']"
+                  className="min-w-0 cursor-pointer rounded text-left"
                 >
                   <span className={nameClass} title={player.name}>{player.name}</span>
                 </button>

@@ -31,7 +31,7 @@ There is no lint or format command: ESLint and Prettier are not set up.
 
 ## Project structure
 - `src/main.tsx` sets up the ErrorBoundary, BrowserRouter and AuthProvider. `src/AppRoutes.tsx` lists every route; admin pages, rules and the court board are lazy-loaded.
-- `src/App.tsx` is `/`: Leaderboard and Results tabs, held in component state (not in the URL), plus the RSVP dock.
+- `src/App.tsx` is `/`: Leaderboard, Results and (while one is coming) Fixed Pairing tabs, held in the URL (`?tab=results&week=N`, `?tab=pairs`, through `hooks/useHomeTabs.ts`), plus the RSVP dock. Other public routes: `/courts` (redirects to the current run's board and follows it), `/events/:id` (to its courts) and a not-found page for unknown paths.
 - `src/pages/`: `RulesPage`, `CourtBoardPage`, `admin/*`. `admin/AdminLayout.tsx` is the only admin guard. Navigate with `admin/adminRoutes.ts`, never string literals.
 - `src/components/<feature>/`: admin, auth, claims, courtboard (public board), courts (admin editor), leaderboard, pairs (Fixed Pairing tab), results, rsvp, rules, stats, weekly (results entry).
 - `src/data/`, `src/lib/`: Supabase access, with a demo version where one exists. `lib/` also has `supabase.ts`, `datetime.ts` (zone math), `courtAssignment.ts` (the seeding algorithm) and `qr.ts` (QR codes with no dependency).
@@ -149,7 +149,7 @@ There is no lint or format command: ESLint and Prettier are not set up.
 - `rsvp_capacity()` keeps returning the settings row's capacity after that event ends; the migration's comment says it falls back to 24.
 - Missing: CI, ESLint/Prettier, Edge Function tests, generated DB types, `.env.example`, sign-up CAPTCHA.
 - The season is fixed at 8 weeks (SQL CHECKs and TS constants), and weeks are not linked to RSVP dates.
-- Dead code: `src/components/Podium.tsx`, `public/vite.svg`, the `admin_convert_guest_rsvp` RPC (no caller).
+- Dead code: `public/vite.svg`, the `admin_convert_guest_rsvp` RPC (no caller).
 - `README.md` is mostly starter text, and `docs/deploy-checklist.md` §5 uses old menu labels.
 - Live project (user-confirmed 2026-12-17): every migration through `20261214` applied (including `20261211`, `20261212`, and Fixed Pairing Nights Phase 1 and Phase 2 `20261214000000_pair_nights_admin.sql`). The Edge Function and cron job are deployed, and the IP cap sees `cf-connecting-ip` (confirmed 2026-11-25). Re-check with `supabase/checks/migration_status.sql`.
 - `event_settings` and `event_nights` overlap (an individual `event_nights` row ignores its own times and capacity). Folding them together is the "Later" item of the Fixed Pairing feature.

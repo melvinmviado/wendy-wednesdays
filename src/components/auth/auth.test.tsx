@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext'
 import { AuthModal } from './AuthModal'
 import { UserMenu } from './UserMenu'
 import { initialsOf } from '../Avatar'
+import { peekClaimIntent, rememberClaimIntent } from '../../utils/claimIntent'
 
 // The tests use the demo provider directly: no network, and it does not depend on a local .env.
 function Harness({ onClose = () => {} }: { onClose?: () => void }) {
@@ -151,6 +152,40 @@ describe('AuthModal', () => {
     renderModal(onClose)
     await user.keyboard('{Escape}')
     expect(onClose).toHaveBeenCalled()
+  })
+
+  describe('claim intent (RV-P-02)', () => {
+    beforeEach(() => sessionStorage.clear())
+
+    it('closing without signing in forgets "claim X", so the next sign-in does not resume it', async () => {
+      const user = userEvent.setup()
+      rememberClaimIntent({ playerId: 'p1', playerName: 'Ada' })
+      renderModal()
+      expect(screen.getByText('Sign in to claim Ada on the leaderboard.')).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(peekClaimIntent()).toBeNull()
+    })
+
+    it('is kept when the dialog closes after an email link was sent (it may open in this tab)', async () => {
+      const user = userEvent.setup()
+      rememberClaimIntent({ playerId: 'p1', playerName: 'Ada' })
+      renderModal()
+      await user.click(screen.getByRole('button', { name: 'Email me a link instead' }))
+      await user.type(screen.getByLabelText('Email'), 'me@example.com')
+      await user.click(screen.getByRole('button', { name: /email me a sign-in link/i }))
+      await screen.findByRole('heading', { name: 'Check your email' })
+      await user.keyboard('{Escape}')
+      expect(peekClaimIntent()).toEqual({ playerId: 'p1', playerName: 'Ada' })
+    })
+
+    it('is kept by a successful sign-in, for the sheet to reopen', async () => {
+      const user = userEvent.setup()
+      rememberClaimIntent({ playerId: 'p1', playerName: 'Ada' })
+      renderModal()
+      await user.click(screen.getByRole('button', { name: /Continue with Google/ }))
+      await waitFor(() => expect(screen.getByTestId('state')).toHaveTextContent('in:user'))
+      expect(peekClaimIntent()).toEqual({ playerId: 'p1', playerName: 'Ada' })
+    })
   })
 })
 

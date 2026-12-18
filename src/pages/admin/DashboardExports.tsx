@@ -5,6 +5,8 @@ import { fetchStandings } from '../../data/players'
 import { loadAttendedScores } from '../../data/scores'
 import type { ToastApi } from '../../hooks/useToasts'
 import { errorMessage } from '../../utils/errorMessage'
+import { localDateInZone } from '../../lib/datetime'
+import { SESSION_TIME_ZONE } from '../../utils/rsvpSchedule'
 import { downloadCsv, resultsCsv, standingsCsv } from './csvExport'
 
 interface DashboardExportsProps {
@@ -13,7 +15,8 @@ interface DashboardExportsProps {
   hasDatabase: boolean
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+// The export's date is Toronto's, like every other date in the app (not UTC, which is a day ahead after 7 or 8 PM)
+const today = () => localDateInZone(new Date(), SESSION_TIME_ZONE)
 
 /** "Download standings CSV" and "Download results CSV", built in the browser from the existing loaders. */
 export function DashboardExports({ toast, hasDatabase }: DashboardExportsProps) {

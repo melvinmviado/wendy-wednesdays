@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ModalShell } from '@/components/admin/ModalShell'
 import { Button } from './Button'
 
@@ -19,10 +19,12 @@ export interface ConfirmDialogProps {
   onConfirm: () => unknown
   /** Cancel, Escape, the Close button or the backdrop. Ignored while busy. */
   onCancel: () => void
+  /** Where focus goes on close if the element that opened the dialog is gone (e.g. its row was archived). */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 /** A themed, accessible replacement for window.confirm, built on ModalShell. */
-export function ConfirmDialog({ open, title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, body, confirmLabel = 'Confirm', cancelLabel = 'Cancel', tone = 'primary', onConfirm, onCancel, returnFocusRef }: ConfirmDialogProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const mounted = useRef(true)
@@ -56,7 +58,7 @@ export function ConfirmDialog({ open, title, body, confirmLabel = 'Confirm', can
   }
 
   return (
-    <ModalShell title={title} onClose={cancel}>
+    <ModalShell title={title} onClose={cancel} returnFocusRef={returnFocusRef}>
       {body && <div className="mt-3 text-sm text-ink-soft">{body}</div>}
       {error && (
         <p role="alert" className="mt-3 text-sm font-medium text-brand-hover wrap-break-word">

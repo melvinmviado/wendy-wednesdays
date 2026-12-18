@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ClaimQueue } from '../../hooks/useClaimQueue'
+import { rememberClaimIntent } from '../../utils/claimIntent'
 
 const m = vi.hoisted(() => ({
   auth: { user: { id: 'u1', is_anonymous: false } as { id: string; is_anonymous: boolean } | null, isSignedIn: true, isConfigured: true },
@@ -47,7 +48,7 @@ describe('ClaimSection', () => {
   })
 
   it('reopens the claim form by itself after signing in to claim this player', async () => {
-    sessionStorage.setItem('wendy_claim_intent', JSON.stringify({ playerId: 'p1', playerName: 'Ada' }))
+    rememberClaimIntent({ playerId: 'p1', playerName: 'Ada' })
     render(<ClaimSection playerId="p1" playerName="Ada" />)
     expect(await screen.findByLabelText(/message for the admin/i)).toHaveFocus()
     expect(sessionStorage.getItem('wendy_claim_intent')).toBeNull()
@@ -131,6 +132,7 @@ const queue = (over: Partial<ClaimQueue> = {}): ClaimQueue => ({
   requests: [ada],
   linked: [{ playerId: 'p5', playerName: 'Grace', userId: 'u5', userName: 'Grace H' }],
   loading: false,
+  loaded: true,
   error: null,
   actionError: null,
   busyId: null,
@@ -249,7 +251,7 @@ describe('ClaimRequestsPanel', () => {
     rerender(<ClaimRequestsPanel queue={queue({ requests: [], linked: [], loading: true })} />)
     expect(screen.getByRole('status')).toHaveTextContent('Loading claims')
 
-    const q = queue({ error: 'Network down' })
+    const q = queue({ error: 'Network down', loaded: false })
     rerender(<ClaimRequestsPanel queue={q} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Network down')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -257,5 +259,15 @@ describe('ClaimRequestsPanel', () => {
 
     rerender(<ClaimRequestsPanel queue={queue({ actionError: 'That request has already been handled.' })} />)
     expect(screen.getByRole('alert')).toHaveTextContent('already been handled')
+  })
+
+  it('a failed refresh keeps the loaded lists and warns inline (RV-S-03)', async () => {
+    const q = queue({ error: 'Network down' })
+    render(<ClaimRequestsPanel queue={q} />)
+    expect(screen.getByRole('status')).toHaveTextContent("Couldn't refresh claims")
+    expect(screen.getByRole('button', { name: /Approve/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Unlink/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(q.reload).toHaveBeenCalled()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkNewGuestName, cleanGuestName, GUEST_NAME_MAX, validateGuestName } from './guestName'
+import { checkNewGuestName, cleanGuestName, GUEST_NAME_MAX, guestNameLength, validateGuestName } from './guestName'
 
 const players = [{ id: 'p1', name: 'Wendy Mitchell' }]
 const guests = [{ id: 'g1', name: 'Jon Smith' }, { id: 'g2', name: 'Riley Park' }]
@@ -49,5 +49,26 @@ describe('checkNewGuestName (mirrors set_rsvp: RV004, RV005)', () => {
       message: 'That name is already a player. Did you mean Wendy Mitchell?',
       player: players[0],
     })
+  })
+})
+
+describe('guest name length counts code points, like char_length (RV-P-03)', () => {
+  const name39 = 'Jo ' + 'a'.repeat(35) + '🏓' // 39 code points, 40 UTF-16 units
+  it('accepts a 39-character name that ends in an emoji', () => {
+    expect(guestNameLength(name39)).toEqual({ low: 39, high: 39 })
+    expect(checkNewGuestName(name39, [])).toBeNull()
+    expect(validateGuestName(name39, [], [], 'g1')).toBeNull()
+  })
+  it('still refuses 41 code points and a single emoji', () => {
+    expect(checkNewGuestName(name39 + 'xy', [])).not.toBeNull()
+    expect(checkNewGuestName('🏓', [])).not.toBeNull()
+  })
+  it('refuses only when every reading of the whitespace agrees', () => {
+    const nbsp = 'a  b' // 3 or 4 characters depending on the database locale
+    expect(guestNameLength(nbsp)).toEqual({ low: 3, high: 4 })
+    const edge = 'a'.repeat(39) + '  b' // 41 under one reading, 42 under the other
+    expect(checkNewGuestName(edge, [])).not.toBeNull()
+    const either = 'a'.repeat(38) + '  b' // 40 or 41: the server decides
+    expect(checkNewGuestName(either, [])).toBeNull()
   })
 })

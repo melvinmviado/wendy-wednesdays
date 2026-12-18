@@ -73,7 +73,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
   // The action's hard deadline: once it would no longer do anything, the toast goes, paused or not.
   const expiresAt = tooLate ? undefined : toast.action?.expiresAt
   useEffect(() => {
-    if (expiresAt === undefined) return
+    if (expiresAt === undefined || expiresAt === null) return
     const timer = setTimeout(() => dismissRef.current(toast.id), Math.max(expiresAt - Date.now(), 0))
     return () => clearTimeout(timer)
   }, [expiresAt, toast.id])
@@ -88,8 +88,17 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
     }
   }, [])
 
+  // "Too late" removes the pressed button: keep keyboard focus in the toast (on Dismiss), not on <body>
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!tooLate || !refocus.current) return
+    refocus.current = false
+    itemRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
+  }, [tooLate])
+
   const runAction = () => {
     if (toast.action?.onClick() === false) {
+      refocus.current = !!itemRef.current?.contains(document.activeElement)
       setTooLate(true)
       return
     }

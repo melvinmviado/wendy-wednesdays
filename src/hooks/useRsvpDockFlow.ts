@@ -85,6 +85,16 @@ export function useRsvpDockFlow({ r, view, toast, sectionRef, userId }: Options)
       refocus()
       return
     }
+    // The button still read "Undo" but the cancel was already sent (page hidden): say so, and don't
+    // fall through to "I'm in" while that request may still be in flight.
+    if (undoWindow !== null && canRsvp) {
+      pendingUndo.current = null
+      if (undoToast.current !== null) toast.dismiss(undoToast.current)
+      undoToast.current = null
+      setUndoWindow(null)
+      toast.push('success', 'Too late to undo: that was already sent.')
+      return
+    }
     if (!canRsvp) return // closed, live or loading: nothing to ask about
     if (!r.identity) return setSheetOpen(true) // first time on this device: ask who they are
     setConfirming({ identity: r.identity, busy: false, error: null, fromDock: true }) // everyone confirms first
