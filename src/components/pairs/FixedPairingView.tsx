@@ -85,7 +85,7 @@ export function FixedPairingView({ nights, now, players, onSignIn, onOpenLeaderb
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h2 className="text-3xl font-black tracking-tight text-ink">Fixed Pairing Nights</h2>
+        <h1 className="text-3xl font-black tracking-tight text-ink">Fixed Pairing Nights</h1>
         <p className="mt-2 text-ink-soft">Play the whole night with one partner. These nights award no season points.</p>
       </header>
       <PairNightToggle nights={nights} selected={night.sessionDate} onSelect={setPicked} tabs={tabs} />
@@ -96,7 +96,7 @@ export function FixedPairingView({ nights, now, players, onSignIn, onOpenLeaderb
         {/* The instructions don't depend on the roster: they show while it loads or if it fails. */}
         {!selfRegistration && (
           <section aria-label={PAIR_REGISTRATION_TITLE} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-            <h3 className="text-lg font-bold text-ink">{PAIR_REGISTRATION_TITLE}</h3>
+            <h2 className="text-lg font-bold text-ink">{PAIR_REGISTRATION_TITLE}</h2>
             <PairRegistrationInfo nightLabel={weekdayDate(night.sessionDate)} compact />
           </section>
         )}

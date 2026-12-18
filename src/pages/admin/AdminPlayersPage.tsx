@@ -6,7 +6,7 @@ import { PlayerList } from '../../components/admin/PlayerList'
 import { ClaimRequestsPanel } from '../../components/claims/ClaimRequestsPanel'
 import { usePlayersAdmin } from '../../hooks/usePlayersAdmin'
 import { useAdminContext } from './adminContext'
-import { CLAIMS_SECTION_ID } from './adminTasks'
+import { CLAIMS_SECTION_ID } from './adminRoutes'
 
 const heading = 'text-lg font-bold text-ink'
 
@@ -59,7 +59,7 @@ export function AdminPlayersPage() {
       </section>
 
       <section aria-labelledby={CLAIMS_SECTION_ID} className="flex flex-col gap-3">
-        <h2 id={CLAIMS_SECTION_ID} ref={claimsRef} tabIndex={-1} className={`${heading} flex scroll-mt-24 items-center gap-2 outline-none`}>
+        <h2 id={CLAIMS_SECTION_ID} ref={claimsRef} tabIndex={-1} className={`${heading} flex scroll-mt-4 items-center gap-2 outline-none`}>
           Claims
           {pending > 0 && (
             <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-brand-ink" aria-label={`${pending} pending`}>

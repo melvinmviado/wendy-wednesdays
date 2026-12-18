@@ -16,7 +16,7 @@ interface PairTeamListProps {
 export function PairTeamList({ teams, myTeamId, closed = false }: PairTeamListProps) {
   return (
     <section aria-label="Registered teams" className="flex flex-col gap-3">
-      <h3 className="text-lg font-bold text-ink">Teams</h3>
+      <h2 className="text-lg font-bold text-ink">Teams</h2>
       {teams.length === 0 ? (
         <EmptyState icon={Users} title={closed ? PAIR_TEAMS_EMPTY_CLOSED : PAIR_TEAMS_EMPTY} />
       ) : (

@@ -15,10 +15,10 @@ const seedWeek1 = () =>
     ),
   )
 
-const renderScreen = (onBack = vi.fn()) => {
+const renderScreen = (onBack = vi.fn(), url = '/admin/results') => {
   render(
-    <MemoryRouter>
-      <WeeklyEntryScreen roster={roster} onBackToLeaderboard={onBack} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} />
+    <MemoryRouter initialEntries={[url]}>
+      <WeeklyEntryScreen roster={roster} onBack={onBack} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} />
     </MemoryRouter>,
   )
   return onBack
@@ -34,6 +34,17 @@ describe('WeeklyEntryScreen', () => {
     renderScreen()
     expect(await screen.findByRole('button', { name: /Week 2, not recorded/, pressed: true })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Week 1, recorded: 4 players/ })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('opens the week named by ?week= instead of the default, under the Record results heading', async () => {
+    renderScreen(vi.fn(), '/admin/results?week=1')
+    expect(screen.getByRole('heading', { name: 'Record results' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Week 1, recorded/, pressed: true })).toBeInTheDocument()
+  })
+
+  it('ignores a ?week= outside the season', async () => {
+    renderScreen(vi.fn(), '/admin/results?week=9')
+    expect(await screen.findByRole('button', { name: /Week 2, not recorded/, pressed: true })).toBeInTheDocument()
   })
 
   it('asks before replacing a recorded week whose seating changed, then saves', async () => {

@@ -4,7 +4,7 @@ import { ClipboardList, Handshake, Trophy } from 'lucide-react'
 import type { TabItem } from '@/components/ui/Tabs'
 import type { PairNightsState } from '@/hooks/usePairNights'
 import type { HolidayBreak } from '@/utils/pairNights'
-import { SEASON_WEEKS } from '@/utils/playerStats'
+import { parseSeasonWeek } from '@/utils/playerStats'
 
 export type HomeView = 'leaderboard' | 'weekly-results' | 'fixed-pairs'
 
@@ -39,11 +39,6 @@ function readSnapshot(): { pairsTab: boolean; holidayBreak: HolidayBreak | null 
   }
 }
 
-const parseWeek = (raw: string | null): number | null => {
-  const n = raw ? Number(raw) : NaN
-  return Number.isInteger(n) && n >= 1 && n <= SEASON_WEEKS ? n : null
-}
-
 export interface OpenOptions {
   /** Results only: the week to open. */
   week?: number
@@ -59,7 +54,6 @@ export function useHomeTabs(pairs: Pick<PairNightsState, 'loading' | 'visibleNig
   const [params, setParams] = useSearchParams()
   const [snapshot] = useState(readSnapshot)
   const [focusToken, setFocusToken] = useState(0)
-  const [resultsKey, setResultsKey] = useState(0)
 
   const requested = FROM_PARAM[params.get('tab') ?? ''] ?? 'leaderboard'
   const live = pairs.visibleNights.length > 0
@@ -110,11 +104,21 @@ export function useHomeTabs(pairs: Pick<PairNightsState, 'loading' | 'visibleNig
   /** A jump from elsewhere on the page: a new history entry, and focus moves to the panel. */
   const open = useCallback(
     (next: HomeView, options: OpenOptions = {}) => {
-      if (options.week) setResultsKey((k) => k + 1) // the results screen reads its week at mount
       go(next, options.week, false)
       setFocusToken((t) => t + 1)
     },
     [go],
+  )
+
+  /** The results week pills: the URL follows the shown week (same history entry). */
+  const showWeek = useCallback(
+    (week: number) =>
+      setParams((prev) => {
+        const q = new URLSearchParams(prev)
+        q.set('week', String(week))
+        return q
+      }, { replace: true }),
+    [setParams],
   )
 
   return {
@@ -122,8 +126,8 @@ export function useHomeTabs(pairs: Pick<PairNightsState, 'loading' | 'visibleNig
     view,
     select,
     open,
-    resultsWeek: view === 'weekly-results' ? parseWeek(params.get('week')) : null,
-    resultsKey,
+    resultsWeek: view === 'weekly-results' ? parseSeasonWeek(params.get('week')) : null,
+    showWeek,
     focusToken,
     holidayBreak,
     /** The pairs tab is shown from the snapshot or a deep link and the nights aren't loaded yet. */

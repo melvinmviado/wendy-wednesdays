@@ -20,7 +20,7 @@ export function PodiumPairs({ teams }: PodiumPairsProps) {
 
   return (
     <section aria-label="Podium" className="rounded-xl border border-line bg-surface overflow-hidden">
-      <h4 className="px-4 py-2.5 border-b border-line bg-ground text-sm font-semibold text-ink-soft">Podium</h4>
+      <h3 className="px-4 py-2.5 border-b border-line bg-ground text-sm font-semibold text-ink-soft">Podium</h3>
       <ol className="divide-y divide-line">
         {podium.map((team, i) => {
           const { badge, row, Icon, label } = TONES[i]

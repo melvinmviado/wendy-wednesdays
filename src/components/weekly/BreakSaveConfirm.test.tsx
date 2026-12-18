@@ -34,7 +34,7 @@ vi.mock('./EntryBoard', () => ({
 const renderScreen = (breakNights?: PairNight[]) =>
   render(
     <MemoryRouter>
-      <WeeklyEntryScreen roster={[]} onBackToLeaderboard={() => {}} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} breakNights={breakNights} />
+      <WeeklyEntryScreen roster={[]} onBack={() => {}} onLeaderboardUpdated={() => {}} onAddNewPlayerToRoster={() => {}} breakNights={breakNights} />
     </MemoryRouter>,
   )
 

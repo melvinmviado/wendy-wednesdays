@@ -21,9 +21,6 @@ export const ADMIN_TASKS: readonly AdminTask[] = [
 
 export const DASHBOARD_TITLE = 'Admin dashboard'
 
-/** The id of the Claims heading on the Players page: the dashboard's claims badge links to it. */
-export const CLAIMS_SECTION_ID = 'claims-heading'
-
 export type AdminSection = 'dashboard' | AdminTask['id']
 
 /** The section nav, dashboard first. */

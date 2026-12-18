@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
-import { CalendarX2 } from 'lucide-react'
+import { Link } from 'react-router'
+import { CalendarX2, Pencil } from 'lucide-react'
 import { useWeeklyResults } from '@/hooks/useWeeklyResults'
 import { localDateInZone } from '@/lib/datetime'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import type { ResultTeam, WeeklyResult } from '@/types/leaderboard'
+import { adminResultsWeekHref } from '@/pages/admin/adminRoutes'
 import { Alert } from '@/components/ui/Alert'
+import { buttonClass } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { useTabs } from '@/components/ui/Tabs'
@@ -16,7 +19,10 @@ import { WeekPillBar } from './WeekPillBar'
 
 interface WeeklyResultsScreenProps {
   isAdmin: boolean
-  initialWeek?: number | null // week to open first, e.g. when jumping in from a player's weekly log
+  /** Week to show, e.g. from `?week=` or a jump from a player's weekly log. A new value switches the week. */
+  initialWeek?: number | null
+  /** A week pill was picked, so the URL can follow. */
+  onWeekChange?: (week: number) => void
 }
 
 // A week is shown once it has scores, or has a date that is today or earlier (by the club's calendar).
@@ -32,9 +38,15 @@ const groupByCourt = (teams: ResultTeam[]) => {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-export function WeeklyResultsScreen({ isAdmin, initialWeek = null }: WeeklyResultsScreenProps) {
+export function WeeklyResultsScreen({ isAdmin, initialWeek = null, onWeekChange }: WeeklyResultsScreenProps) {
   const { results, loading, error, refresh } = useWeeklyResults()
   const [selected, setSelected] = useState<number | null>(initialWeek)
+  // A new requested week (a jump, Back) wins without a remount; no week asked for keeps the current one.
+  const [requested, setRequested] = useState(initialWeek)
+  if (initialWeek !== requested) {
+    setRequested(initialWeek)
+    if (initialWeek !== null) setSelected(initialWeek)
+  }
 
   const visible = useMemo(() => {
     const today = localDateInZone(new Date(), SESSION_TIME_ZONE)
@@ -47,7 +59,10 @@ export function WeeklyResultsScreen({ isAdmin, initialWeek = null }: WeeklyResul
   const tabs = useTabs({
     values: visible.map((w) => String(w.weekNumber)),
     value: String(week?.weekNumber ?? ''),
-    onChange: (v) => setSelected(Number(v)),
+    onChange: (v) => {
+      setSelected(Number(v))
+      onWeekChange?.(Number(v))
+    },
     idBase: 'results-week',
   })
   const showPhoto = !!week?.podiumPhotoUrl || isAdmin
@@ -55,7 +70,7 @@ export function WeeklyResultsScreen({ isAdmin, initialWeek = null }: WeeklyResul
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h2 className="text-3xl font-black tracking-tight text-ink">Weekly Results</h2>
+        <h1 className="text-3xl font-black tracking-tight text-ink">Weekly Results</h1>
         <p className="mt-2 text-ink-soft">Court finishes and points for each week.</p>
       </header>
 
@@ -83,7 +98,15 @@ export function WeeklyResultsScreen({ isAdmin, initialWeek = null }: WeeklyResul
 
           <div {...tabs.panelProps} className="flex flex-col gap-4">
             <div className="min-w-0">
-              <h3 className="text-xl font-black text-ink">Week {week.weekNumber}</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-black text-ink">Week {week.weekNumber}</h2>
+                {isAdmin && (
+                  <Link to={adminResultsWeekHref(week.weekNumber)} className={buttonClass()}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    Edit week {week.weekNumber}
+                  </Link>
+                )}
+              </div>
               <p className="text-sm text-muted">
                 {[week.playedOn ? formatSessionDate(week.playedOn) : null, count(week.attendeeCount, 'player', 'players'), count(courts.length, 'court', 'courts')]
                   .filter(Boolean)

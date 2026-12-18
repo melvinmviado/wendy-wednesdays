@@ -91,7 +91,7 @@ export default function App() {
         onOpenPairs={openPairs}
       />
     ),
-    'weekly-results': () => <WeeklyResultsScreen key={home.resultsKey} isAdmin={isAdmin} initialWeek={week} />,
+    'weekly-results': () => <WeeklyResultsScreen isAdmin={isAdmin} initialWeek={week} onWeekChange={home.showWeek} />,
     'fixed-pairs': () =>
       home.pairsPending ? (
         <LoadingState label="Loading Fixed Pairing Nights…" boxed />

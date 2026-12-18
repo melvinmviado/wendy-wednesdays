@@ -35,6 +35,8 @@ interface UseWeeklyEntryArgs {
   toast?: ToastApi['push']
   /** Clock for the "Played on" default. */
   now?: () => Date
+  /** A week asked for by link (`?week=N`): opens instead of the first unrecorded one. */
+  initialWeek?: number | null
 }
 
 /** A save error in plain words, with a hint when it looks like a sign-in problem. */
@@ -66,7 +68,7 @@ const toConfirm = (q: SaveQuestion): ConfirmOptions => ({
  * a draft (useWeekDraft) and only discarded on confirm, replacing saved results asks first, and a
  * week saved elsewhere since it was loaded stops the save.
  */
-export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster, confirm, toast, now = () => new Date() }: UseWeeklyEntryArgs) => {
+export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToRoster, confirm, toast, now = () => new Date(), initialWeek = null }: UseWeeklyEntryArgs) => {
   const board = useCourtBoard(roster)
   const { courts, replaceCourts, attendedPlayerIds } = board
   const recorded = useRecordedWeeks()
@@ -121,10 +123,13 @@ export const useWeeklyEntry = ({ roster, onLeaderboardUpdated, onAddNewPlayerToR
   const actions = useEntryActions({ board, roster, selectedWeek, confirm, toast, onAddNewPlayerToRoster })
   const { resetQuickAdd } = actions
 
-  // Open on the first week with no saved results, once that is known
+  // Open on the week the link asked for, else the first week with no saved results once that is known
+  const initialWeekRef = useRef(initialWeek)
   useEffect(() => {
-    if (!recorded.loaded || weekReady) return
-    setSelectedWeek(pickDefaultWeek(recorded.weeks))
+    if (weekReady) return
+    if (initialWeekRef.current !== null) setSelectedWeek(initialWeekRef.current)
+    else if (recorded.loaded) setSelectedWeek(pickDefaultWeek(recorded.weeks))
+    else return
     setWeekReady(true)
   }, [recorded.loaded, recorded.weeks, weekReady])
 

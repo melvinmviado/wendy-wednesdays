@@ -22,7 +22,7 @@ export function CourtResultCard({ courtNumber, teams }: CourtResultCardProps) {
   const label = resultCourtLabel(courtNumber)
   return (
     <section aria-label={`${label} results`} className="rounded-xl border border-line bg-surface overflow-hidden">
-      <h4 className="px-4 py-2.5 border-b border-line bg-ground text-sm font-semibold text-ink-soft">{label}</h4>
+      <h3 className="px-4 py-2.5 border-b border-line bg-ground text-sm font-semibold text-ink-soft">{label}</h3>
       <ul className="divide-y divide-line">
         {teams.map((team) => {
           const won = team.finishOrder === 1

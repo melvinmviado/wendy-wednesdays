@@ -59,7 +59,7 @@ export function TeamRegisterForm(p: TeamRegisterFormProps) {
 
   return (
     <form aria-label="Register a team" onSubmit={submit} className={card}>
-      <h3 className="text-lg font-bold text-ink">Register your team</h3>
+      <h2 className="text-lg font-bold text-ink">Register your team</h2>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={meId} className="text-sm font-semibold text-ink-soft">Player 1 (you)</label>
         {p.identity === 'demo' ? (

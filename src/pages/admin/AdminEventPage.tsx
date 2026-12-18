@@ -53,7 +53,7 @@ export function AdminEventPage() {
         <RosterGate loaded={loaded} error={dbError} onRetry={() => void refresh()}>
           <WeeklyEntryScreen
             roster={players}
-            onBackToLeaderboard={() => navigate(ADMIN_ROUTES.dashboard)}
+            onBack={() => navigate(ADMIN_ROUTES.dashboard)}
             onLeaderboardUpdated={refresh}
             onAddNewPlayerToRoster={addPlayer}
             breakNights={breakNights}

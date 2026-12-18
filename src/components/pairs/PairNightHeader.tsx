@@ -28,7 +28,7 @@ export function PairNightHeader({ night, teamCount, capacity, now }: PairNightHe
   return (
     <header className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
       <div className="min-w-0">
-        <h3 className="text-xl font-black text-ink">Fixed Pairing Night</h3>
+        <h2 className="text-xl font-black text-ink">Fixed Pairing Night</h2>
         <p className="mt-1 flex items-center gap-2 text-ink-soft">
           <CalendarClock className="h-4 w-4 shrink-0" aria-hidden="true" />
           {formatEventRange(night.eventStartAt.toISOString(), night.eventEndAt.toISOString(), night.timezone)}
