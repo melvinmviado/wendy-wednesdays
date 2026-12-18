@@ -104,8 +104,11 @@ describe('ClaimSection', () => {
   })
 })
 
+const ada = { id: 'r1', playerId: 'p1', playerName: 'Ada', userId: 'u2', requesterName: 'Ada L', requesterEmail: 'ada@example.com', message: 'court 2', createdAt: '2026-01-02T00:00:00Z' }
+
 const queue = (over: Partial<ClaimQueue> = {}): ClaimQueue => ({
-  requests: [{ id: 'r1', playerId: 'p1', playerName: 'Ada', userId: 'u2', requesterName: 'Ada L', requesterEmail: 'ada@example.com', message: 'court 2', createdAt: '2026-01-02T00:00:00Z' }],
+  enabled: true,
+  requests: [ada],
   linked: [{ playerId: 'p5', playerName: 'Grace', userId: 'u5', userName: 'Grace H' }],
   loading: false,
   error: null,
@@ -113,48 +116,109 @@ const queue = (over: Partial<ClaimQueue> = {}): ClaimQueue => ({
   busyId: null,
   unavailable: false,
   reload: vi.fn().mockResolvedValue(undefined),
-  approve: vi.fn().mockResolvedValue(undefined),
-  reject: vi.fn().mockResolvedValue(undefined),
-  unlink: vi.fn().mockResolvedValue(undefined),
+  approve: vi.fn().mockResolvedValue({ ok: true }),
+  reject: vi.fn().mockResolvedValue({ ok: true }),
+  unlink: vi.fn().mockResolvedValue({ ok: true }),
   ...over,
 })
 
 describe('ClaimRequestsPanel', () => {
-  it('lists requests with their message and approves / rejects by id', async () => {
+  it('lists requests with their message, approves by id and says so', async () => {
     const q = queue()
+    const toast = vi.fn()
     const user = userEvent.setup()
-    render(<ClaimRequestsPanel queue={q} />)
+    render(<ClaimRequestsPanel queue={q} toast={toast} />)
     expect(screen.getByText('"court 2"')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'ada@example.com' })).toHaveAttribute('href', 'mailto:ada@example.com')
     await user.click(screen.getByRole('button', { name: /approve ada l for ada/i }))
     expect(q.approve).toHaveBeenCalledWith('r1')
-    await user.click(screen.getByRole('button', { name: /reject ada l for ada/i }))
+    expect(toast).toHaveBeenCalledWith('success', 'Linked Ada L to Ada.')
+  })
+
+  it('asks before rejecting, says the 7-day wait, and Keep puts focus back on Reject', async () => {
+    const q = queue()
+    const user = userEvent.setup()
+    render(<ClaimRequestsPanel queue={q} />)
+    const reject = screen.getByRole('button', { name: /^reject ada l for ada/i })
+    await user.click(reject)
+    expect(q.reject).not.toHaveBeenCalled()
+    expect(screen.getByText(/They can't ask again for 7 days/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /reject request ada l for ada/i })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: 'Keep request' }))
+    expect(screen.getByRole('button', { name: /^reject ada l for ada/i })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: /^reject ada l for ada/i }))
+    await user.click(screen.getByRole('button', { name: /reject request ada l for ada/i }))
     expect(q.reject).toHaveBeenCalledWith('r1')
   })
 
-  it('needs a second click to unlink', async () => {
-    const q = queue()
+  it('moves focus to the next request after one is handled, or to the heading when none are left', async () => {
+    const bo = { ...ada, id: 'r2', playerId: 'p2', playerName: 'Bo', requesterName: 'Bo K' }
+    const q = queue({ requests: [ada, bo] })
     const user = userEvent.setup()
-    render(<ClaimRequestsPanel queue={q} />)
-    await user.click(screen.getByRole('button', { name: /unlink grace/i }))
-    expect(q.unlink).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: /confirm unlink grace/i }))
-    expect(q.unlink).toHaveBeenCalledWith('p5')
+    const { rerender } = render(<ClaimRequestsPanel queue={q} />)
+    // The approve resolves after the list has been re-read without Ada's request.
+    vi.mocked(q.approve).mockImplementationOnce(async () => {
+      rerender(<ClaimRequestsPanel queue={{ ...q, requests: [bo] }} />)
+      return { ok: true }
+    })
+    await user.click(screen.getByRole('button', { name: /approve ada l for ada/i }))
+    await waitFor(() => expect(screen.getByText('Bo K', { selector: 'strong' }).closest('[tabindex="-1"]')).toHaveFocus())
+
+    const q2 = { ...q, requests: [bo] }
+    vi.mocked(q2.approve).mockImplementationOnce(async () => {
+      rerender(<ClaimRequestsPanel queue={{ ...q2, requests: [] }} />)
+      return { ok: true }
+    })
+    rerender(<ClaimRequestsPanel queue={q2} />)
+    await user.click(screen.getByRole('button', { name: /approve bo k for bo/i }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: /pending requests/i })).toHaveFocus())
   })
 
-  it('cancelling the unlink confirmation does nothing', async () => {
+  it('groups competing requests and says approving one declines the others', () => {
+    const rival = { ...ada, id: 'r3', requesterName: 'Ada Two' }
+    render(<ClaimRequestsPanel queue={queue({ requests: [ada, rival] })} />)
+    expect(screen.getByText(/2 people asked for/)).toHaveTextContent('2 people asked for Ada. Approving one declines the others.')
+  })
+
+  it('needs a second, labelled click to unlink; Keep link cancels', async () => {
     const q = queue()
+    const toast = vi.fn()
     const user = userEvent.setup()
-    render(<ClaimRequestsPanel queue={q} />)
+    render(<ClaimRequestsPanel queue={q} toast={toast} />)
     await user.click(screen.getByRole('button', { name: /unlink grace/i }))
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(q.unlink).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /unlink grace/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unlink Grace' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Keep link' }))
+    expect(q.unlink).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /unlink grace/i })).toHaveFocus()
+
+    await user.click(screen.getByRole('button', { name: /unlink grace/i }))
+    await user.click(screen.getByRole('button', { name: 'Unlink Grace' }))
+    expect(q.unlink).toHaveBeenCalledWith('p5')
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('success', 'Unlinked Grace from Grace H.'))
+  })
+
+  it('reports a failed action through the toast', async () => {
+    const q = queue({ approve: vi.fn().mockResolvedValue({ ok: false, message: 'That request has already been handled.' }) })
+    const toast = vi.fn()
+    render(<ClaimRequestsPanel queue={q} toast={toast} />)
+    await userEvent.click(screen.getByRole('button', { name: /approve ada l for ada/i }))
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('error', 'That request has already been handled.'))
   })
 
   it('disables every action while one is running', () => {
     render(<ClaimRequestsPanel queue={queue({ busyId: 'r1' })} />)
     for (const b of screen.getAllByRole('button', { name: /approve|reject|unlink/i })) expect(b).toBeDisabled()
+  })
+
+  it('says when claims are unavailable or in demo mode instead of showing empty lists', () => {
+    const { rerender } = render(<ClaimRequestsPanel queue={queue({ unavailable: true, requests: [], linked: [] })} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/claims feature set up/)
+    expect(screen.queryByText('No requests waiting.')).not.toBeInTheDocument()
+    rerender(<ClaimRequestsPanel queue={queue({ enabled: false, requests: [], linked: [] })} />)
+    expect(screen.getByRole('status')).toHaveTextContent(/demo mode/)
   })
 
   it('shows empty, loading, error and action-error states', async () => {
