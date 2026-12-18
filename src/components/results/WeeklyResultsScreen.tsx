@@ -1,8 +1,14 @@
-import React, { useMemo, useState } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
-import { useWeeklyResults } from '../../hooks/useWeeklyResults'
-import { isSupabaseConfigured } from '../../lib/supabase'
-import { ResultTeam, WeeklyResult } from '../../types/leaderboard'
+import { useMemo, useState } from 'react'
+import { CalendarX2 } from 'lucide-react'
+import { useWeeklyResults } from '@/hooks/useWeeklyResults'
+import { localDateInZone } from '@/lib/datetime'
+import { isSupabaseConfigured } from '@/lib/supabase'
+import type { ResultTeam, WeeklyResult } from '@/types/leaderboard'
+import { Alert } from '@/components/ui/Alert'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { useTabs } from '@/components/ui/Tabs'
+import { formatSessionDate, SESSION_TIME_ZONE } from '@/utils/rsvpSchedule'
 import { CourtResultCard } from './CourtResultCard'
 import { PodiumPairs } from './PodiumPairs'
 import { WeekPhoto } from './WeekPhoto'
@@ -13,16 +19,7 @@ interface WeeklyResultsScreenProps {
   initialWeek?: number | null // week to open first, e.g. when jumping in from a player's weekly log
 }
 
-const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
-
-const todayIso = () => {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-// A week is shown once it has scores, or has a date that is today or earlier.
+// A week is shown once it has scores, or has a date that is today or earlier (by the club's calendar).
 // Weeks that are dated in the future, or have neither scores nor a date, stay hidden.
 const isWeekVisible = (w: WeeklyResult, today: string) =>
   w.playedOn !== null && w.playedOn > today ? false : w.attendeeCount > 0 || w.playedOn !== null
@@ -33,20 +30,27 @@ const groupByCourt = (teams: ResultTeam[]) => {
   return [...map.entries()]
 }
 
-const message = 'rounded-xl border border-line bg-surface p-6 text-center text-muted'
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-export const WeeklyResultsScreen: React.FC<WeeklyResultsScreenProps> = ({ isAdmin, initialWeek = null }) => {
+export function WeeklyResultsScreen({ isAdmin, initialWeek = null }: WeeklyResultsScreenProps) {
   const { results, loading, error, refresh } = useWeeklyResults()
   const [selected, setSelected] = useState<number | null>(initialWeek)
 
   const visible = useMemo(() => {
-    const today = todayIso()
+    const today = localDateInZone(new Date(), SESSION_TIME_ZONE)
     return results.filter((w) => isWeekVisible(w, today))
   }, [results])
 
   // Fall back to the latest visible week when nothing (or a now-hidden week) is selected
   const week = visible.find((w) => w.weekNumber === selected) ?? visible[visible.length - 1]
   const courts = useMemo(() => (week ? groupByCourt(week.teams) : []), [week])
+  const tabs = useTabs({
+    values: visible.map((w) => String(w.weekNumber)),
+    value: String(week?.weekNumber ?? ''),
+    onChange: (v) => setSelected(Number(v)),
+    idBase: 'results-week',
+  })
+  const showPhoto = !!week?.podiumPhotoUrl || isAdmin
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,65 +60,56 @@ export const WeeklyResultsScreen: React.FC<WeeklyResultsScreenProps> = ({ isAdmi
       </header>
 
       {error && (
-        <div role="alert" className="p-4 rounded-xl bg-brand-soft border border-brand text-sm text-ink flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-brand-hover shrink-0" aria-hidden="true" />
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="font-semibold">
-              {results.length > 0 ? "Couldn't refresh the results. Showing the last copy we had." : "Couldn't load the weekly results."}
-            </p>
-            {isAdmin && <p className="text-ink-soft wrap-break-word">Details: {error}</p>}
-          </div>
-          <button onClick={() => void refresh()} className="shrink-0 font-bold underline hover:text-brand-hover cursor-pointer">
-            Try again
-          </button>
-        </div>
+        <Alert
+          tone="error"
+          title={results.length > 0 ? "Couldn't refresh the results. Showing the last copy we had." : "Couldn't load the weekly results."}
+          onRetry={() => void refresh()}
+        >
+          {isAdmin ? `Details: ${error}` : null}
+        </Alert>
       )}
 
       {!isSupabaseConfigured ? (
-        <p className={message}>Weekly results need a connected database.</p>
+        <EmptyState title="Weekly results need a connected database." />
       ) : error && results.length === 0 ? null : loading && results.length === 0 ? (
-        <p role="status" className={`${message} flex items-center justify-center gap-2`}>
-          <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />
-          Loading results
-        </p>
+        <LoadingState label="Loading results…" boxed />
       ) : !week ? (
-        <p className={message}>No weeks have been played yet. Results will appear here after the first week.</p>
+        <EmptyState icon={CalendarX2} title="No weeks have been played yet.">
+          Results will appear here after the first week.
+        </EmptyState>
       ) : (
         <>
-          <WeekPillBar weeks={visible.map((w) => w.weekNumber)} selected={week.weekNumber} onSelect={setSelected} />
+          <WeekPillBar weeks={visible.map((w) => w.weekNumber)} selected={week.weekNumber} tabs={tabs} />
 
-          <div className="flex flex-col gap-4">
+          <div {...tabs.panelProps} className="flex flex-col gap-4">
             <div className="min-w-0">
               <h3 className="text-xl font-black text-ink">Week {week.weekNumber}</h3>
               <p className="text-sm text-muted">
-                {[
-                  week.playedOn ? formatDate(week.playedOn) : null,
-                  `${week.attendeeCount} ${week.attendeeCount === 1 ? 'Player' : 'Players'}`,
-                  `${courts.length} ${courts.length === 1 ? 'Court' : 'Courts'}`,
-                ]
+                {[week.playedOn ? formatSessionDate(week.playedOn) : null, count(week.attendeeCount, 'player', 'players'), count(courts.length, 'court', 'courts')]
                   .filter(Boolean)
-                  .join(' • ')}
+                  .join(' · ')}
               </p>
+              <p className="mt-1 text-xs text-muted">Courts here count from the top: Court 1 is the top court, not the gym's court number.</p>
             </div>
-
-            <WeekPhoto
-              weekNumber={week.weekNumber}
-              photoUrl={week.podiumPhotoUrl}
-              isAdmin={isAdmin}
-              onChanged={refresh}
-            />
 
             {week.notes && <p className="text-ink-soft wrap-break-word">{week.notes}</p>}
 
-            <PodiumPairs teams={week.teams} />
-
-            {courts.length === 0 ? (
-              <p className={message}>No court results were recorded for this week.</p>
-            ) : (
-              courts.map(([courtNumber, teams]) => (
-                <CourtResultCard key={courtNumber} courtNumber={courtNumber} teams={teams} />
-              ))
-            )}
+            {/* Phones: podium, courts, then the photo. Wider: podium and photo side by side, courts below. */}
+            <div className={`flex flex-col gap-4 ${showPhoto ? 'sm:grid sm:grid-cols-2 sm:items-start' : ''}`}>
+              <PodiumPairs teams={week.teams} />
+              {showPhoto && (
+                <div className="order-last sm:order-none sm:col-start-2 sm:row-start-1">
+                  <WeekPhoto weekNumber={week.weekNumber} photoUrl={week.podiumPhotoUrl} isAdmin={isAdmin} onChanged={refresh} />
+                </div>
+              )}
+              <div className="flex flex-col gap-4 sm:col-span-2">
+                {courts.length === 0 ? (
+                  <EmptyState title="No court results were recorded for this week." />
+                ) : (
+                  courts.map(([courtNumber, teams]) => <CourtResultCard key={courtNumber} courtNumber={courtNumber} teams={teams} />)
+                )}
+              </div>
+            </div>
           </div>
         </>
       )}
