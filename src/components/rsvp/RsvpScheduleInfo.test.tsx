@@ -11,14 +11,19 @@ describe('RsvpScheduleInfo', () => {
   it('shows the run, the cutoff with its zone label, and a countdown', () => {
     render(<RsvpScheduleInfo sessionDate="2026-11-25" now={at('2026-11-24T22:45:00Z')} settings={null} />)
     expect(screen.getByText('Wed, Nov 25, 8:00 PM – 10:00 PM EST')).toBeInTheDocument()
-    expect(screen.getByText('RSVP closes Tue, Nov 24, 8:00 PM EST')).toBeInTheDocument()
+    expect(screen.getByText('RSVPs close Tue, Nov 24, 8:00 PM EST')).toBeInTheDocument()
     expect(screen.getByText('(in 2h 15m)')).toBeInTheDocument()
   })
 
-  it('shows "RSVP closed" from exactly the cutoff', () => {
+  it('shows "RSVPs closed" from exactly the cutoff', () => {
     render(<RsvpScheduleInfo sessionDate="2026-11-25" now={at('2026-11-25T01:00:00Z')} settings={null} />)
-    expect(screen.getByRole('status')).toHaveTextContent('RSVP closed')
-    expect(screen.queryByText(/RSVP closes/)).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('RSVPs closed')
+    expect(screen.queryByText(/RSVPs close /)).not.toBeInTheDocument()
+  })
+
+  it('tells an admin the list is closed to players only', () => {
+    render(<RsvpScheduleInfo sessionDate="2026-11-25" now={at('2026-11-25T01:00:00Z')} settings={null} admin />)
+    expect(screen.getByRole('status')).toHaveTextContent('Closed to players. You can still change the list; the court board flags the changes.')
   })
 
   it('follows the admin settings, in the event zone whatever the viewer zone is', () => {
@@ -34,7 +39,7 @@ describe('RsvpScheduleInfo', () => {
     }
     render(<RsvpScheduleInfo sessionDate="2026-11-25" now={at('2026-11-25T19:00:00Z')} settings={settings} />)
     expect(screen.getByText('Wed, Nov 25, 7:30 PM – 9:30 PM EST')).toBeInTheDocument()
-    expect(screen.getByText('RSVP closes Wed, Nov 25, 3:00 PM EST')).toBeInTheDocument()
+    expect(screen.getByText('RSVPs close Wed, Nov 25, 3:00 PM EST')).toBeInTheDocument()
     expect(screen.getByText('(in 1h)')).toBeInTheDocument()
   })
 
@@ -50,8 +55,8 @@ describe('dock line countdown', () => {
     waitlistCount: 0, myStatus: null, myWaitlistPosition: null,
   }
   it('adds the time left only when given, and never once locked', () => {
-    expect(getDockView({ ...base, closesIn: '3h 15m' })).toMatchObject({ line: 'Wed, Nov 25 • 5/24 spots • Closes in 3h 15m' })
-    expect(getDockView(base)).toMatchObject({ line: 'Wed, Nov 25 • 5/24 spots' })
-    expect(getDockView({ ...base, phase: 'locked', closesIn: '1 min' })).toMatchObject({ line: 'RSVP closed • 5 playing' })
+    expect(getDockView({ ...base, closesIn: '3h 15m' })).toMatchObject({ title: 'Wed, Nov 25 · 19 spots left', detail: 'Closes in 3h 15m' })
+    expect(getDockView(base)).toMatchObject({ detail: "See who's playing", urgent: false })
+    expect(getDockView({ ...base, phase: 'locked', closesIn: '1 min' })).toMatchObject({ title: 'Wed, Nov 25 · RSVPs closed', detail: '5 going' })
   })
 })

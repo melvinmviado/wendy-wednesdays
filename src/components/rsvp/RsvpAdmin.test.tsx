@@ -25,7 +25,7 @@ function Harness() {
 
 const click = (el: Element) => act(async () => { fireEvent.click(el) })
 const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(0) })
-const list = (sheet: HTMLElement, group = 'In') => within(within(sheet).getByRole('region', { name: group }))
+const list = (sheet: HTMLElement, group = 'Going') => within(within(sheet).getByRole('region', { name: group }))
 const openSheet = async (role: 'admin' | 'user') => {
   saveDemoSession({ email: 'a@example.com', role })
   render(<Harness />)
@@ -62,13 +62,13 @@ describe('admin RSVP controls', () => {
     expect(within(confirm).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     await click(within(confirm).getByRole('button', { name: 'Cancel' }))
     expect(within(sheet).getByRole('button', { name: 'Remove Player 1 from the list' })).toHaveFocus()
-    expect(within(sheet).getByText(/11\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/11 of 24 going/)).toBeInTheDocument()
 
     await click(within(sheet).getByRole('button', { name: 'Remove Player 1 from the list' }))
     await click(within(sheet).getByRole('button', { name: 'Remove' }))
     await settle()
     expect(list(sheet).queryByText('Player 1')).toBeNull()
-    expect(within(sheet).getByText(/10\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/10 of 24 going/)).toBeInTheDocument()
     expect(within(sheet).getByRole('status')).toHaveTextContent('Player 1 removed for Wed, Nov 25.')
   })
 
@@ -88,7 +88,7 @@ describe('admin RSVP controls', () => {
     await settle()
     expect(list(sheet).queryByText('Riley Park')).toBeNull()
     expect(list(sheet).getByText('Jamie Ortiz')).toBeInTheDocument() // the other guest is untouched
-    expect(within(sheet).getByText(/10\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/10 of 24 going/)).toBeInTheDocument()
     expect(within(sheet).getByRole('status')).toHaveTextContent('Riley Park removed (guest).')
   })
 
@@ -109,7 +109,7 @@ describe('admin RSVP controls', () => {
     await click(within(sheet).getByRole('button', { name: /^Add$/ }))
     await settle()
     expect(list(sheet).getByText('Sam Lee')).toBeInTheDocument()
-    expect(within(sheet).getByText(/12\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/12 of 24 going/)).toBeInTheDocument()
     expect(within(sheet).getByRole('status')).toHaveTextContent('Sam Lee added as a guest for Wed, Nov 25.')
     expect(input).toHaveValue('')
     expect(input).toHaveFocus()
@@ -127,7 +127,7 @@ describe('admin RSVP controls', () => {
     await click(within(sheet).getByRole('button', { name: /^Add$/ }))
     await settle()
     expect(within(sheet).getByRole('alert')).toHaveTextContent('Did you mean Player 20?')
-    expect(within(sheet).getByText(/11\/24 in/)).toBeInTheDocument() // rolled back
+    expect(within(sheet).getByText(/11 of 24 going/)).toBeInTheDocument() // rolled back
   })
 
   it('adds a player from a searchable picker and keeps it open for the next one', async () => {
@@ -142,7 +142,7 @@ describe('admin RSVP controls', () => {
     await click(within(sheet).getByRole('button', { name: 'Add Player 20' }))
     await settle()
 
-    expect(within(sheet).getByText(/12\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/12 of 24 going/)).toBeInTheDocument()
     expect(within(sheet).getByRole('status')).toHaveTextContent('Player 20 added for Wed, Nov 25.')
     expect(within(sheet).getByRole('searchbox', { name: 'Search players' })).toHaveFocus()
     expect(within(sheet).getByRole('searchbox', { name: 'Search players' })).toHaveValue('')
@@ -171,7 +171,7 @@ describe('admin RSVP controls', () => {
     await click(within(sheet).getByRole('button', { name: 'Remove' }))
     await settle()
     expect(list(sheet).getByText('Player 3')).toBeInTheDocument()
-    expect(within(sheet).getByText(/11\/24 in/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/11 of 24 going/)).toBeInTheDocument()
     expect(within(sheet).getByRole('alert')).toHaveTextContent(ADMIN_ONLY_MESSAGE)
   })
 
@@ -219,7 +219,7 @@ describe('admin RSVP controls', () => {
       expect(list(sheet).queryByText('Riley Park')).toBeNull()
       expect(editor(sheet)).toBeNull()
       expect(within(sheet).getByRole('status')).toHaveTextContent('Riley Park renamed to Riley Parks.')
-      expect(within(sheet).getByText(/11\/24 in/)).toBeInTheDocument()
+      expect(within(sheet).getByText(/11 of 24 going/)).toBeInTheDocument()
     })
 
     it('Escape cancels the editor, not the sheet, and returns focus to the pencil', async () => {

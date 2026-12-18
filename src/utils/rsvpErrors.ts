@@ -1,4 +1,4 @@
-import { RsvpError } from '../types/rsvp'
+import { ADMIN_PAIR_NIGHT_MESSAGE, RsvpError } from '../types/rsvp'
 
 interface ErrorLike {
   code?: unknown
@@ -66,4 +66,10 @@ export function toRsvpError(e: unknown): RsvpError {
   }
   if (e instanceof TypeError || NETWORK_TEXT.test(message)) return new RsvpError('NETWORK')
   return new RsvpError('UNKNOWN')
+}
+
+/** toRsvpError for the admin RPCs: the same codes, with admin wording where the player one would mislead. */
+export function toAdminRsvpError(e: unknown): RsvpError {
+  const error = toRsvpError(e)
+  return error.code === 'PAIR_NIGHT' ? new RsvpError('PAIR_NIGHT', { message: ADMIN_PAIR_NIGHT_MESSAGE }) : error
 }

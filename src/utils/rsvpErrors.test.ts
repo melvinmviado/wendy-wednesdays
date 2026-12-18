@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { RsvpError } from '../types/rsvp'
-import { toRsvpError } from './rsvpErrors'
+import { ADMIN_PAIR_NIGHT_MESSAGE, RsvpError } from '../types/rsvp'
+import { toAdminRsvpError, toRsvpError } from './rsvpErrors'
 
 const ID = '0b9f6f7e-3c1a-4a55-9a41-2f0d5e0a1b11'
 
@@ -56,5 +56,15 @@ describe('toRsvpError', () => {
     expect(toRsvpError(own)).toBe(own)
     expect(toRsvpError('boom').code).toBe('UNKNOWN')
     expect(toRsvpError(null).code).toBe('UNKNOWN')
+  })
+})
+
+describe('toAdminRsvpError', () => {
+  it('gives PAIR_NIGHT an admin wording and leaves the rest alone', () => {
+    const e = toAdminRsvpError({ code: 'RV013' })
+    expect(e.code).toBe('PAIR_NIGHT')
+    expect(e.message).toBe(ADMIN_PAIR_NIGHT_MESSAGE)
+    expect(toRsvpError({ code: 'RV013' }).message).toMatch(/group chat/)
+    expect(toAdminRsvpError({ code: 'RV001' }).code).toBe('CUTOFF_PASSED')
   })
 })
