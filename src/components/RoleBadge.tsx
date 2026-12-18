@@ -14,14 +14,14 @@ interface RoleBadgeProps {
   icon?: boolean
 }
 
-/** Cosmetic role pill. Carries no permissions. Screen readers hear "Role: Developer". */
+/** Cosmetic role pill. Carries no permissions. Screen readers hear "Badge: Developer". */
 export const RoleBadge: React.FC<RoleBadgeProps> = ({ role, icon = true }) => {
   const { label, badge } = roleInfo(role)
   const Icon = ICONS[role]
   return (
     <span className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${badge}`}>
       {icon && <Icon className="h-3 w-3" aria-hidden="true" />}
-      <span className="sr-only">Role: </span>
+      <span className="sr-only">Badge: </span>
       {label}
     </span>
   )

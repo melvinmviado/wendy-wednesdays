@@ -1,5 +1,5 @@
 import React, { useId, type RefObject } from 'react'
-import { X, Loader2 } from 'lucide-react'
+import { X } from 'lucide-react'
 import type { PlayerStats } from '../utils/playerStats'
 import { Avatar } from './Avatar'
 import { RoleBadges } from './RoleBadge'
@@ -9,6 +9,9 @@ import { SeasonSparkline } from './stats/SeasonSparkline'
 import { CareerTiles } from './stats/CareerTiles'
 import { WeeklyLog } from './stats/WeeklyLog'
 import { StatsSection as Section } from './stats/StatsSection'
+import { Alert } from './ui/Alert'
+import { IconButton } from './ui/IconButton'
+import { LoadingState } from './ui/LoadingState'
 import type { SelectedPlayer } from './PlayerStatsModal'
 
 export interface PlayerStatsState {
@@ -27,8 +30,11 @@ interface PlayerStatsDialogProps {
   onClose: () => void
   onSelectWeek?: (weekNumber: number) => void
   extra?: React.ReactNode // rendered under the stats (e.g. the claim box)
-  onSignIn?: () => void // shows the "claim your profile" footer for unclaimed players
+  onSignIn?: () => void // shows the "claim this player" footer for unclaimed players
+  showErrorDetails?: boolean // the database's error text, for admins
 }
+
+const count = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 
 // Presentational: bottom sheet on mobile, centered dialog from sm up. Data and behaviour live in PlayerStatsModal.
 export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
@@ -41,6 +47,7 @@ export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
   onSelectWeek,
   extra,
   onSignIn,
+  showErrorDetails = false,
 }) => {
   const titleId = useId()
   const { player, rank, tied, movement } = selected
@@ -66,48 +73,35 @@ export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
             : 'motion-safe:animate-sheet-up sm:motion-safe:animate-dialog-in'
         }`}
       >
-        <header className="flex items-center gap-3 border-b border-line p-4">
+        <header className="flex items-center gap-3 border-b border-line p-4 pr-2">
           <RankBadge rank={rank} points={player.totalPoints} tied={tied} />
           <RankMovement movement={movement} />
           <Avatar name={player.name} avatarUrl={player.avatarUrl} size={40} eager />
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-            <h2
-              id={titleId}
-              title={player.name}
-              className="min-w-0 max-w-full text-lg font-black leading-snug text-ink line-clamp-2 [overflow-wrap:anywhere]"
-            >
-              {player.name}
-            </h2>
-            <RoleBadges roles={player.role ? [player.role] : []} />
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+              <h2
+                id={titleId}
+                title={player.name}
+                className="min-w-0 max-w-full text-lg font-black leading-snug text-ink line-clamp-2 [overflow-wrap:anywhere]"
+              >
+                {player.name}
+              </h2>
+              <RoleBadges roles={player.role ? [player.role] : []} />
+            </div>
+            <p className="text-sm text-ink-soft tabular-nums">
+              {count(player.totalPoints, 'pt', 'pts')} · {count(player.weeksPlayed, 'wk', 'wks')}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="shrink-0 rounded-lg p-2 text-ink-soft hover:bg-raised hover:text-ink transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          <IconButton label="Close" icon={X} onClick={onClose} />
         </header>
 
-        <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]" aria-live="polite">
+        <div className="flex-1 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           {loading ? (
-            <div role="status" className="flex items-center justify-center gap-2 py-12 text-muted">
-              <Loader2 className="w-5 h-5 motion-safe:animate-spin" aria-hidden="true" />
-              <span>Loading stats...</span>
-            </div>
+            <LoadingState label="Loading stats…" />
           ) : error ? (
-            <div role="alert" className="flex flex-col items-center gap-3 py-10 text-center">
-              <p className="text-sm font-semibold text-ink">Couldn't load stats</p>
-              <p className="text-sm text-brand-hover [overflow-wrap:anywhere]">{error}</p>
-              <button
-                type="button"
-                onClick={onRetry}
-                className="rounded-xl bg-brand px-4 py-2 text-sm font-bold text-brand-ink hover:bg-brand-hover cursor-pointer"
-              >
-                Try again
-              </button>
-            </div>
+            <Alert tone="error" title="Couldn't load this player's stats." onRetry={onRetry}>
+              {showErrorDetails ? <span className="[overflow-wrap:anywhere]">Details: {error}</span> : undefined}
+            </Alert>
           ) : !available ? (
             <p className="py-10 text-center text-sm text-muted">Player stats need a database connection.</p>
           ) : stats ? (
@@ -121,6 +115,7 @@ export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
               <Section id={`${titleId}-log`} title="Weekly log">
                 <WeeklyLog
                   log={stats.weeklyLog}
+                  weeklyPoints={stats.weeklyPoints}
                   onSelectWeek={
                     onSelectWeek
                       ? (week) => {
@@ -140,9 +135,9 @@ export const PlayerStatsDialog: React.FC<PlayerStatsDialogProps> = ({
           <button
             type="button"
             onClick={onSignIn}
-            className="border-t border-line bg-raised px-4 py-2.5 text-center text-xs text-muted hover:text-ink transition-colors cursor-pointer pb-[max(0.625rem,env(safe-area-inset-bottom))]"
+            className="min-h-11 border-t border-line bg-raised px-4 py-2.5 text-center text-sm text-ink-soft hover:text-ink transition-colors cursor-pointer pb-[max(0.625rem,env(safe-area-inset-bottom))]"
           >
-            Is this you? <span className="font-semibold underline underline-offset-2">Claim your profile now!</span>
+            Is this you? <span className="font-semibold underline underline-offset-2">Claim this player</span>
           </button>
         )}
       </div>

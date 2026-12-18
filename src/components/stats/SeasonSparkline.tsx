@@ -5,7 +5,7 @@ interface SeasonSparklineProps {
   points: (number | null)[] // weeks 1-8, null = did not attend
 }
 
-// Inline SVG sparkline. Missed weeks are a gap with a hollow marker, never a drop to zero.
+// Inline SVG sparkline: a named group whose week targets are named images (the values are also in the Weekly log). Missed weeks are a gap with a hollow marker, never a drop to zero.
 export const SeasonSparkline: React.FC<SeasonSparklineProps> = ({ points }) => {
   const spark = useMemo(() => buildSparkline(points), [points])
   const [active, setActive] = useState<number | null>(null)
@@ -22,7 +22,7 @@ export const SeasonSparkline: React.FC<SeasonSparklineProps> = ({ points }) => {
 
   return (
     <div className="rounded-xl border border-line bg-raised p-2 sm:p-3">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" onClick={() => setActive(null)} aria-label={summary} className="block h-auto w-full select-none">
+      <svg viewBox={`0 0 ${width} ${height}`} role="group" onClick={() => setActive(null)} aria-label={summary} className="block h-auto w-full select-none">
         <line x1={padX} x2={width - padX} y1={spark.baselineY} y2={spark.baselineY} className="stroke-line" strokeWidth={1} />
 
         {spark.segments.map((d) => (
@@ -60,8 +60,9 @@ export const SeasonSparkline: React.FC<SeasonSparklineProps> = ({ points }) => {
               >
                 W{p.week}
               </text>
-              {/* 44px touch target; focusable so keyboard users can reach each value */}
+              {/* 44px touch target, named, and focusable so keyboard users can reach each value */}
               <circle
+                role="img"
                 cx={p.x}
                 cy={attended ? p.y : spark.baselineY}
                 r={22}

@@ -16,7 +16,7 @@ export const RankMovement: React.FC<RankMovementProps> = ({ movement }) => {
       <span
         role="img"
         aria-label="New this week"
-        className="shrink-0 whitespace-nowrap rounded-full bg-raised px-1.5 py-0.5 text-[10px] font-bold leading-none text-ink-soft"
+        className="shrink-0 whitespace-nowrap rounded-full bg-raised px-1.5 py-0.5 text-xs font-semibold leading-none text-ink-soft"
       >
         <span aria-hidden="true">NEW</span>
       </span>
@@ -32,7 +32,7 @@ export const RankMovement: React.FC<RankMovementProps> = ({ movement }) => {
     <span
       role="img"
       aria-label={`${up ? 'Up' : 'Down'} ${places(n)} since last week`}
-      className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${up ? 'font-bold text-ok' : 'font-medium text-muted'}`}
+      className={`shrink-0 whitespace-nowrap text-xs tabular-nums ${up ? 'font-semibold text-ok' : 'font-semibold text-muted'}`}
     >
       <span aria-hidden="true">
         {up ? '▲' : '▼'} {n}
