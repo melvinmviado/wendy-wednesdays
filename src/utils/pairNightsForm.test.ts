@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoPairNight } from '@/data/pairNightsDemo'
 import type { PairNight } from '@/types/pairs'
-import { checkNightForm, isNightDirty, newNightValues, toNightFormValues, validateNightInput, type NightFormValues } from './pairNightsForm'
+import { checkNightForm, isNightDirty, newNightValues, shiftNightDates, toNightFormValues, validateNightInput, type NightFormValues } from './pairNightsForm'
 
 const TZ = 'America/Toronto'
 const NOW = new Date('2026-12-17T15:00:00Z') // Thu Dec 17, 10 AM Toronto
@@ -119,5 +119,22 @@ describe('isNightDirty', () => {
   it('ignores spaces around the capacity, and notices the points switch', () => {
     expect(isNightDirty(jan6, { ...jan6, capacity: ' 12 ' })).toBe(false)
     expect(isNightDirty(jan6, { ...jan6, counts: true })).toBe(true)
+  })
+})
+
+describe('shiftNightDates', () => {
+  it('moves the end and registration times with a new start, keeping their times of day', () => {
+    const withOpen = { ...jan6, open: '2026-12-30T09:00' }
+    expect(shiftNightDates(withOpen, '2027-01-13T20:00')).toMatchObject({
+      start: '2027-01-13T20:00',
+      end: '2027-01-13T22:00',
+      cutoff: '2027-01-12T20:00',
+      open: '2027-01-06T09:00',
+    })
+  })
+
+  it('leaves the others alone for a time change on the same day, or a half-typed value', () => {
+    expect(shiftNightDates(jan6, '2027-01-06T19:00')).toEqual({ ...jan6, start: '2027-01-06T19:00' })
+    expect(shiftNightDates(jan6, '')).toEqual({ ...jan6, start: '' })
   })
 })

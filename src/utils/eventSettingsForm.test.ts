@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EventSettings } from '../lib/eventSettings'
-import { checkForm, cutoffBefore, isDirty, nextWednesdayRun, toFormValues, wouldCloseRsvpNow } from './eventSettingsForm'
+import { checkForm, cutoffBefore, describeLocalDateTime, describeReplacedRun, isDirty, nextWednesdayRun, toFormValues, waitlistedByCapacity, wouldCloseRsvpNow } from './eventSettingsForm'
 
 const TZ = 'America/Toronto' // EST (UTC-5) in winter, EDT (UTC-4) from Mar 8 to Nov 1 2026
 const at = (iso: string) => new Date(iso)
@@ -141,5 +141,43 @@ describe('form values', () => {
   it('detects edits', () => {
     expect(isDirty(good, { ...good })).toBe(false)
     expect(isDirty(good, { ...good, capacity: '25' })).toBe(true)
+  })
+  it('starts from the default schedule when nothing is saved', () => {
+    // Friday Nov 20: the coming run is Wed Nov 25, 8-10 PM, closing Tue 8 PM.
+    expect(toFormValues(null, TZ, NOW)).toEqual({ open: '', cutoff: '2026-11-24T20:00', start: '2026-11-25T20:00', end: '2026-11-25T22:00', capacity: '24' })
+  })
+})
+
+describe('replacing the saved run', () => {
+  // Saved: Wed Nov 25, 7-9 PM, 30 players.
+  const saved: EventSettings = {
+    rsvpOpenAt: null, rsvpCutoffAt: '2026-11-24T23:00:00.000Z', eventStartAt: '2026-11-26T00:00:00.000Z',
+    eventEndAt: '2026-11-26T02:00:00.000Z', timezone: TZ, capacity: 30, updatedAt: '', updatedBy: null,
+  }
+  const input = (start: string) => ({ rsvpOpenAt: null, rsvpCutoffAt: start, eventStartAt: start, eventEndAt: '2026-12-03T03:00:00.000Z', timezone: TZ, capacity: 24 })
+
+  it('asks when a later Wednesday would replace a run that has not ended', () => {
+    expect(describeReplacedRun(NOW, saved, input('2026-12-03T01:00:00.000Z'))).toBe(
+      'This replaces the Wed, Nov 25 settings (7:00 PM – 9:00 PM EST, 30 players). Wed, Nov 25 will use the default schedule.',
+    )
+  })
+  it('does not ask for the same date, an ended run, or no row', () => {
+    expect(describeReplacedRun(NOW, saved, input('2026-11-26T01:00:00.000Z'))).toBeNull()
+    expect(describeReplacedRun(at('2026-11-26T03:00:00Z'), saved, input('2026-12-03T01:00:00.000Z'))).toBeNull()
+    expect(describeReplacedRun(NOW, null, input('2026-12-03T01:00:00.000Z'))).toBeNull()
+  })
+})
+
+describe('field previews and warnings', () => {
+  it('spells out the weekday and zone city', () => {
+    expect(describeLocalDateTime('2026-12-23T20:00', TZ)).toBe('Wed, Dec 23 · 8:00 PM Toronto')
+    expect(describeLocalDateTime('2026-12-23', TZ)).toBeNull()
+  })
+  it('counts who a lower capacity sends to the waitlist, for that run only', () => {
+    const confirmed = { sessionDate: '2026-11-25', count: 24 }
+    expect(waitlistedByCapacity({ start: '2026-11-25T20:00', capacity: '20' }, TZ, confirmed)).toBe(4)
+    expect(waitlistedByCapacity({ start: '2026-11-25T20:00', capacity: '30' }, TZ, confirmed)).toBe(0)
+    expect(waitlistedByCapacity({ start: '2026-12-02T20:00', capacity: '20' }, TZ, confirmed)).toBe(0)
+    expect(waitlistedByCapacity({ start: '2026-11-25T20:00', capacity: '' }, TZ, confirmed)).toBe(0)
   })
 })

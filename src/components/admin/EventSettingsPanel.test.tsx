@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { EventSettings } from '../../lib/eventSettings'
+import { EventScheduleSection } from './EventScheduleSection'
 import { EventSettingsPanel } from './EventSettingsPanel'
 
 describe('EventSettingsPanel', () => {
@@ -92,10 +93,71 @@ describe('EventSettingsPanel', () => {
 
   it('quick fill sets the run and the cutoff 24h before it', async () => {
     const { user } = setup()
-    await user.click(screen.getByRole('button', { name: /Next Wednesday 7:00 to 9:00 PM/ }))
+    await user.click(screen.getByRole('button', { name: 'Next Wednesday, 7:00 to 9:00 PM' }))
+    expect(screen.getByText('The default schedule (when nothing is saved) is 8:00 to 10:00 PM.')).toBeInTheDocument()
     expect(screen.getByLabelText('Event start')).toHaveValue('2026-11-25T19:00') // it is 3 PM Wednesday: 7 PM today is ahead
     expect(screen.getByLabelText('Event end')).toHaveValue('2026-11-25T21:00')
     await user.click(screen.getByRole('button', { name: 'Cutoff 24h before start' }))
     expect(screen.getByLabelText('RSVP cutoff')).toHaveValue('2026-11-24T19:00')
+  })
+
+  it('shows the weekday and zone under each time', () => {
+    setup()
+    expect(screen.getByText('Wed, Nov 25 · 8:00 PM Toronto')).toBeInTheDocument()
+  })
+
+  it('asks before a later Wednesday replaces a run that has not ended', async () => {
+    const { update, user } = setup()
+    await type(user, 'Event start', '2026-12-02T20:00')
+    await type(user, 'Event end', '2026-12-02T22:00')
+    await type(user, 'RSVP cutoff', '2026-12-01T20:00')
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    const dialog = screen.getByRole('dialog', { name: 'Replace the saved run?' })
+    expect(dialog).toHaveTextContent(
+      'This replaces the Wed, Nov 25 settings (8:00 PM – 10:00 PM EST, 24 players). Wed, Nov 25 will use the default schedule.',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(update).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Replace and save' }))
+    // Tonight falls back to the default schedule, whose cutoff has passed: the close-RSVPs check still applies.
+    await user.click(await screen.findByRole('button', { name: 'Close RSVPs now' }))
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ eventStartAt: '2026-12-03T01:00:00.000Z' }))
+  })
+
+  it('warns when a lower capacity sends confirmed players to the waitlist', async () => {
+    const update = vi.fn()
+    render(<EventSettingsPanel settings={saved} update={update} toast={vi.fn()} confirmed={{ sessionDate: '2026-11-25', count: 24 }} />)
+    fireEvent.change(screen.getByLabelText('Player capacity'), { target: { value: '20' } })
+    expect(screen.getByText('24 players are in for Wed, Nov 25. With 20 spots, the last 4 move to the waitlist.')).toBeInTheDocument()
+  })
+
+  it('starts from the default schedule when nothing is saved, with nothing to save yet', () => {
+    render(<EventSettingsPanel settings={null} update={vi.fn()} toast={vi.fn()} />)
+    expect(screen.getByLabelText('Event start')).toHaveValue('2026-11-25T20:00') // Wed 3 PM: tonight's default run
+    expect(screen.getByLabelText('RSVP cutoff')).toHaveValue('2026-11-24T20:00')
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
+  })
+})
+
+describe('EventScheduleSection', () => {
+  it("hides the form when what is saved couldn't be loaded", async () => {
+    const onRetry = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <EventScheduleSection
+        settings={null}
+        error={{ code: 'NETWORK', message: 'Offline.' }}
+        onRetry={onRetry}
+        update={vi.fn()}
+        toast={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load what is saved")
+    expect(screen.queryByRole('button', { name: 'Save settings' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/Nothing yet, so the default schedule applies/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onRetry).toHaveBeenCalled()
   })
 })

@@ -146,7 +146,28 @@ export function checkNightForm(values: NightFormValues, ctx: NightFormContext): 
   return { errors, warnings, input }
 }
 
-export const isNightDirty = (a: NightFormValues, b: NightFormValues): boolean =>
+const DATE_PART = /^(\d{4}-\d{2}-\d{2})(T\d{2}:\d{2})$/
+
+/**
+ * A new night's start moved to another day: its end and registration times move by the same
+ * number of days, keeping their times of day, so they don't stay behind on the old Wednesday.
+ * Anything not a full date and time (being typed, or empty) is left as it is.
+ */
+export function shiftNightDates(values: NightFormValues, nextStart: string): NightFormValues {
+  const from = DATE_PART.exec(values.start)?.[1]
+  const to = DATE_PART.exec(nextStart)?.[1]
+  const out = { ...values, start: nextStart }
+  if (!from || !to || from === to) return out
+  const days = Math.round((Date.parse(`${to}T00:00Z`) - Date.parse(`${from}T00:00Z`)) / 86_400_000)
+  if (!Number.isFinite(days)) return out
+  const move = (v: string) => {
+    const m = DATE_PART.exec(v)
+    return m ? `${addDays(m[1], days)}${m[2]}` : v
+  }
+  return { ...out, end: move(values.end), cutoff: move(values.cutoff), open: move(values.open) }
+}
+
+export const isNightDirty =(a: NightFormValues, b: NightFormValues): boolean =>
   a.start !== b.start ||
   a.end !== b.end ||
   a.open !== b.open ||
