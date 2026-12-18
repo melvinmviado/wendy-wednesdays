@@ -9,6 +9,8 @@ vi.mock('../../data/players', () => ({
 
 import { RenamePlayerModal } from './RenamePlayerModal'
 import { DeletePlayerDialog } from './DeletePlayerDialog'
+import { ArchivePlayerDialog } from './ArchivePlayerDialog'
+import { AddPlayerForm } from './AddPlayerForm'
 import { PlayerActionsMenu } from './PlayerActionsMenu'
 import { SetRoleModal } from './SetRoleModal'
 import { RoleBadges } from '../RoleBadge'
@@ -61,20 +63,25 @@ describe('RenamePlayerModal', () => {
 })
 
 describe('DeletePlayerDialog', () => {
-  it('requires typing the exact name and explains the history', async () => {
-    const onConfirm = vi.fn(async () => true)
+  it('lists what goes with the player, and accepts the name in any case once typed', async () => {
+    const onConfirm = vi.fn(async () => ({ ok: true as const }))
     const onArchiveInstead = vi.fn()
-    render(<DeletePlayerDialog player={ann} onConfirm={onConfirm} onArchiveInstead={onArchiveInstead} onClose={() => {}} />)
+    const onClose = vi.fn()
+    render(<DeletePlayerDialog player={ann} onConfirm={onConfirm} onArchiveInstead={onArchiveInstead} onClose={onClose} />)
 
     expect(await screen.findByText(/3 recorded weeks/)).toBeInTheDocument()
+    for (const what of [/their RSVPs/, /seats on court boards/, /Fixed Pairing team/, /name claims and the link to their account/, /their badge/]) {
+      expect(screen.getByText(what)).toBeInTheDocument()
+    }
     const del = screen.getByRole('button', { name: /delete permanently/i })
     expect(del).toBeDisabled()
+    const input = screen.getByLabelText(/type/i)
+    expect(input).toHaveAttribute('autocapitalize', 'none')
+    expect(input).toHaveAttribute('autocorrect', 'off')
 
-    await userEvent.type(screen.getByLabelText(/type/i), 'ann')
-    expect(del).toBeDisabled() // wrong case
-
-    await userEvent.clear(screen.getByLabelText(/type/i))
-    await userEvent.type(screen.getByLabelText(/type/i), 'Ann')
+    await userEvent.type(input, 'an')
+    expect(del).toBeDisabled()
+    await userEvent.type(input, 'n ') // "ann " : case and surrounding spaces don't matter
     expect(del).toBeEnabled()
     await userEvent.click(screen.getByRole('button', { name: /archive instead/i }))
     expect(onArchiveInstead).toHaveBeenCalled()
@@ -82,6 +89,45 @@ describe('DeletePlayerDialog', () => {
 
     await userEvent.click(del)
     expect(onConfirm).toHaveBeenCalledOnce()
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('stays open and shows the error inline when the delete fails', async () => {
+    let answer!: (r: { ok: false; error: { message: string } }) => void
+    const onConfirm = vi.fn(() => new Promise<{ ok: false; error: { message: string } }>((resolve) => (answer = resolve)))
+    const onClose = vi.fn()
+    render(<DeletePlayerDialog player={ann} onConfirm={onConfirm} onClose={onClose} />)
+    await userEvent.type(screen.getByLabelText(/type/i), 'Ann')
+    await userEvent.click(screen.getByRole('button', { name: /delete permanently/i }))
+    expect(screen.getByRole('button', { name: /delete permanently/i })).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    answer({ ok: false, error: { message: 'You do not have permission to change players.' } })
+    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission')
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('ignores a backdrop click (it holds typed input)', async () => {
+    const onClose = vi.fn()
+    render(<DeletePlayerDialog player={ann} onConfirm={vi.fn()} onClose={onClose} />)
+    await userEvent.click(screen.getByRole('dialog').parentElement!)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+})
+
+describe('ArchivePlayerDialog', () => {
+  it('stays open with the error inline when the archive fails, and closes once it works', async () => {
+    const onClose = vi.fn()
+    const onConfirm = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: { message: 'Network down' } })
+      .mockResolvedValueOnce({ ok: true })
+    render(<ArchivePlayerDialog player={ann} onConfirm={onConfirm} onClose={onClose} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network down')
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
   })
 })
 
@@ -89,9 +135,9 @@ describe('PlayerActionsMenu', () => {
   it('opens a menu, runs the chosen action, and closes on Escape', async () => {
     const onRename = vi.fn()
     render(<PlayerActionsMenu playerName="Ann" onRename={onRename} onSetRole={() => {}} onArchive={() => {}} onDelete={() => {}} />)
-    const trigger = screen.getByRole('button', { name: 'Actions for Ann' })
+    const trigger = screen.getByRole('button', { name: 'More actions for Ann' })
     await userEvent.click(trigger)
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Rename', 'Set role', 'Archive', 'Delete'])
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Rename', 'Set badge', 'Archive', 'Delete'])
 
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
@@ -101,6 +147,18 @@ describe('PlayerActionsMenu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /rename/i }))
     expect(onRename).toHaveBeenCalled()
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(trigger).toHaveFocus() // so a dialog opened from the menu returns focus here
+  })
+
+  it('Home and End jump, Tab closes the menu', async () => {
+    render(<PlayerActionsMenu playerName="Ann" onRename={() => {}} onSetRole={() => {}} onArchive={() => {}} onDelete={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Ann' }))
+    await userEvent.keyboard('{End}')
+    expect(screen.getByRole('menuitem', { name: /delete/i })).toHaveFocus()
+    await userEvent.keyboard('{Home}')
+    expect(screen.getByRole('menuitem', { name: /rename/i })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })
 
@@ -108,8 +166,8 @@ describe('PlayerActionsMenu for an archived player', () => {
   it('offers Restore instead of Archive, and keeps Delete below a divider', async () => {
     const onRestore = vi.fn()
     render(<PlayerActionsMenu playerName="Bo" onRename={() => {}} onSetRole={() => {}} onArchive={() => {}} onRestore={onRestore} onDelete={() => {}} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Actions for Bo' }))
-    expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Rename', 'Set role', 'Restore', 'Delete'])
+    await userEvent.click(screen.getByRole('button', { name: 'More actions for Bo' }))
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Rename', 'Set badge', 'Restore', 'Delete'])
     const menu = screen.getByRole('menu')
     expect(menu.querySelector('[role="separator"]')?.nextElementSibling).toHaveTextContent('Delete')
     await userEvent.click(screen.getByRole('menuitem', { name: /restore/i }))
@@ -125,7 +183,8 @@ describe('SetRoleModal', () => {
     const onSave = vi.fn().mockResolvedValue(true)
     const onClose = vi.fn()
     render(<SetRoleModal {...base} onSave={onSave} onClose={onClose} />)
-    expect(screen.getByRole('dialog', { name: 'Set role for Ann' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Badge for Ann' })).toBeInTheDocument()
+    expect(screen.getByText(/Admin access isn't set here/)).toBeInTheDocument()
     const save = screen.getByRole('button', { name: 'Save' })
     expect(save).toBeDisabled()
     await userEvent.click(screen.getByRole('radio', { name: 'Organizer' }))
@@ -147,6 +206,48 @@ describe('SetRoleModal', () => {
     const onClose = vi.fn()
     render(<SetRoleModal {...base} exists={false} onSave={async () => true} onClose={onClose} />)
     expect(onClose).toHaveBeenCalled()
+  })
+})
+
+describe('AddPlayerForm', () => {
+  const jordan: PlayerScore = { id: '7', name: 'Jordan Hayes', weeksPlayed: 4, totalPoints: 30, archivedAt: '2026-11-01T00:00:00Z' }
+  const setup = () => {
+    const onAdd = vi.fn(async (name: string) => ({ ok: true as const, data: { id: 'n', name, weeksPlayed: 0, totalPoints: 0 } }))
+    const onRestore = vi.fn(async () => true)
+    render(<AddPlayerForm onAdd={onAdd} activePlayers={[ann, bob]} archivedPlayers={[jordan]} onRestore={onRestore} />)
+    return { onAdd, onRestore, input: screen.getByLabelText('Player name') }
+  }
+
+  it('checks the name like Rename before sending it', async () => {
+    const { onAdd, input } = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument()
+    await userEvent.type(input, ' BOB {Enter}')
+    expect(screen.getByText(/already exists/)).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    await userEvent.type(input, 'x')
+    expect(screen.queryByText(/already exists/)).not.toBeInTheDocument() // cleared while editing
+    expect(onAdd).not.toHaveBeenCalled()
+  })
+
+  it('offers to restore an archived namesake, or add anyway', async () => {
+    const { onAdd, onRestore, input } = setup()
+    await userEvent.type(input, 'jordan   hayes{Enter}')
+    expect(screen.getByText('Jordan Hayes is archived. Restore them?')).toBeInTheDocument()
+    expect(onAdd).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Jordan Hayes' }))
+    expect(onRestore).toHaveBeenCalledWith(jordan)
+    await waitFor(() => expect(input).toHaveValue(''))
+
+    await userEvent.type(input, 'Jordan Hayes{Enter}')
+    await userEvent.click(screen.getByRole('button', { name: 'Add anyway' }))
+    expect(onAdd).toHaveBeenCalledWith('Jordan Hayes')
+  })
+
+  it('collapses spaces in a new name', async () => {
+    const { onAdd, input } = setup()
+    await userEvent.type(input, '  Cy   Young {Enter}')
+    expect(onAdd).toHaveBeenCalledWith('Cy Young')
   })
 })
 

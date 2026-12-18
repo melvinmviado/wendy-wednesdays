@@ -17,7 +17,7 @@ interface SetRoleModalProps {
 const OPTION =
   'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 text-sm text-ink hover:bg-raised has-[:checked]:bg-raised has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand'
 
-/** One cosmetic role per player (radio group, with "No role"). Roles never grant admin access. */
+/** One cosmetic badge (role) per player (radio group, with "No badge"). Badges never grant admin access. */
 export const SetRoleModal: React.FC<SetRoleModalProps> = ({ player, exists, saving, error, onSave, onClose }) => {
   const initial = player.role ?? null
   const [role, setRole] = useState<PlayerRole | null>(initial)
@@ -34,11 +34,11 @@ export const SetRoleModal: React.FC<SetRoleModalProps> = ({ player, exists, savi
   }
 
   return (
-    <ModalShell title={`Set role for ${player.name}`} onClose={saving ? () => {} : onClose}>
+    <ModalShell title={`Badge for ${player.name}`} onClose={saving ? () => {} : onClose}>
       <form onSubmit={submit} className="mt-4 flex flex-col gap-4" noValidate>
-        <fieldset disabled={saving} className="flex flex-col gap-2">
+        <fieldset disabled={saving} className="flex flex-col gap-2" aria-describedby="badge-access-note">
           <legend className="mb-1 text-sm text-ink-soft">
-            A label shown as a badge on the player's profile. It does not change what they can do.
+            A label shown next to their name on the leaderboard and their profile. It doesn't change what they can do.
           </legend>
           {PLAYER_ROLES.map((r) => (
             <label key={r.key} className={OPTION}>
@@ -48,9 +48,12 @@ export const SetRoleModal: React.FC<SetRoleModalProps> = ({ player, exists, savi
           ))}
           <label className={OPTION}>
             <input type="radio" name="player-role" checked={role === null} onChange={() => setRole(null)} className="accent-brand" />
-            <span className="text-ink-soft">No role</span>
+            <span className="text-ink-soft">No badge</span>
           </label>
         </fieldset>
+        <p id="badge-access-note" className="text-sm text-muted">
+          Admin access isn't set here: it is managed in Supabase.
+        </p>
 
         {error && (
           <p role="alert" className="text-sm text-brand-hover [overflow-wrap:anywhere]">

@@ -1,38 +1,32 @@
-import React, { useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import React from 'react'
 import type { PlayerScore } from '../../types/leaderboard'
-import { ModalShell, modalBtnDanger, modalBtnQuiet } from './ModalShell'
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 
 interface ArchivePlayerDialogProps {
   player: PlayerScore
-  onConfirm: () => Promise<boolean>
+  /** Resolves to the data layer's result: a failure keeps the dialog open with the message. */
+  onConfirm: () => Promise<{ ok: true } | { ok: false; error: { message: string } }>
   onClose: () => void
 }
 
-export const ArchivePlayerDialog: React.FC<ArchivePlayerDialogProps> = ({ player, onConfirm, onClose }) => {
-  const [busy, setBusy] = useState(false)
-
-  const confirm = async () => {
-    setBusy(true)
-    await onConfirm() // failures surface as a toast and roll the list back
-    onClose()
-  }
-
-  return (
-    <ModalShell title={`Archive ${player.name}?`} onClose={busy ? () => {} : onClose}>
-      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        They will leave the leaderboard and the weekly check-in list. Their past results stay in Weekly Results,
-        and you can restore them any time from Archived players.
+/** Confirms an archive. Busy while it runs; closes only when it worked, otherwise shows the error inline. */
+export const ArchivePlayerDialog: React.FC<ArchivePlayerDialogProps> = ({ player, onConfirm, onClose }) => (
+  <ConfirmDialog
+    open
+    title={`Archive ${player.name}?`}
+    tone="danger"
+    confirmLabel="Archive"
+    body={
+      <p className="leading-relaxed">
+        They leave the leaderboard and the RSVP list. Their past results stay in Weekly Results. To bring them back, use
+        Undo straight after, or Show archived and then Restore.
       </p>
-      <div className="mt-5 flex justify-end gap-2">
-        <button type="button" onClick={onClose} disabled={busy} className={modalBtnQuiet}>
-          Cancel
-        </button>
-        <button type="button" onClick={confirm} disabled={busy} className={modalBtnDanger}>
-          {busy && <Loader2 className="w-4 h-4 motion-safe:animate-spin" aria-hidden="true" />}
-          Archive
-        </button>
-      </div>
-    </ModalShell>
-  )
-}
+    }
+    onConfirm={async () => {
+      const res = await onConfirm()
+      if (!res.ok) throw new Error(res.error.message)
+      onClose()
+    }}
+    onCancel={onClose}
+  />
+)
