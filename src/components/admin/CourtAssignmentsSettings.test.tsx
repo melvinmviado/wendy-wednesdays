@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
 import type { BoardMeta, CourtSettings, GenerateSummary } from '@/lib/courtSettings'
 import { CourtRangeForm } from './CourtRangeForm'
 import { describeGenerated } from '@/utils/courtActivity'
@@ -135,6 +136,36 @@ describe('GenerateBoardSection', () => {
     generate.mockResolvedValueOnce({ ok: false, error: { code: 'CA010', message: 'The guest "Sam" has the same name as a player on the roster.' } } as never)
     await user.click(screen.getByRole('button', { name: 'Generate now' }))
     expect(toast).toHaveBeenCalledWith('error', 'The guest "Sam" has the same name as a player on the roster.')
+  })
+
+  it('links to the board for review, and puts the same link on the success toast', async () => {
+    const generate = vi.fn(async () => ({ ok: true as const, data: done }))
+    const toast = vi.fn()
+    const open = vi.fn()
+    render(
+      <MemoryRouter>
+        <GenerateBoardSection
+          meta={draft}
+          hasRange
+          autoPublish={false}
+          lockAt={lockAt}
+          now={afterLock}
+          timeZone="America/Toronto"
+          databaseReady
+          generate={generate}
+          toast={toast}
+          review={{ to: '/admin/courts?date=2026-11-25', open }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole('link', { name: 'Review and publish the board' })).toHaveAttribute('href', '/admin/courts?date=2026-11-25')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Generate now' }))
+    await user.click(screen.getByRole('button', { name: 'Replace board' }))
+    const options = toast.mock.calls.find((c) => c[0] === 'success')?.[2]
+    expect(options?.action.label).toBe('Review board')
+    options.action.onClick()
+    expect(open).toHaveBeenCalled()
   })
 
   it('describes the result in words', () => {

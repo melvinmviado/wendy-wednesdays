@@ -112,7 +112,7 @@ describe('CourtBoardEditor', () => {
   it('removes a player from their court, leaving a flagged empty seat and a warning', async () => {
     const { api, user } = setup()
     await user.click(await screen.findByRole('button', { name: /^Bo, seed/ }))
-    await user.click(screen.getByRole('button', { name: 'Remove from court' }))
+    await user.click(screen.getByRole('button', { name: 'Move to sitting out' }))
     expect(within(court(10)).getByRole('button', { name: 'Court 10, seat 2: choose a player' })).toBeInTheDocument()
     expect(screen.getByText('Court 10 has 3 players, not 4.')).toBeInTheDocument()
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith('2026-11-25', expect.objectContaining({ kind: 'move', to: null })))
@@ -132,7 +132,7 @@ describe('CourtBoardEditor', () => {
     expect(warning).toHaveTextContent('No longer confirmed, still on the board: Bo.')
     expect(warning).toHaveTextContent('Confirmed, not on the board: Nia, Gus (guest).')
     await user.click(chip('Bo'))
-    await user.click(screen.getByRole('button', { name: 'Take off the board' }))
+    await user.click(screen.getByRole('button', { name: 'Not coming: remove from the board' }))
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith('2026-11-25', { kind: 'drop', playerId: 'p2' }))
     expect(screen.queryByText(/No longer confirmed/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Bo, seed/ })).not.toBeInTheDocument()
@@ -158,13 +158,54 @@ describe('CourtBoardEditor', () => {
     await waitFor(() => expect(api.edit).toHaveBeenCalledWith('2026-11-25', expect.objectContaining({ kind: 'move', player: expect.objectContaining({ id: 'p9' }) })))
   })
 
-  it('publishes and unpublishes', async () => {
+  it('publishes, then asks before unpublishing', async () => {
     const { api, user } = setup()
-    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    expect(await screen.findByRole('button', { name: 'Open public board' })).toBeDisabled()
+    expect(screen.getByText('Publish to share.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Publish' }))
     expect(await screen.findByText('Published')).toBeInTheDocument()
     expect(api.setPublished).toHaveBeenCalledWith('2026-11-25', true)
+    expect(screen.getByRole('link', { name: 'Open public board' })).toHaveAttribute('href', '/events/2026-11-25/courts')
+    expect(screen.getByRole('link', { name: 'TV view' })).toHaveAttribute('href', '/events/2026-11-25/courts?tv=1')
+
     await user.click(screen.getByRole('button', { name: 'Unpublish' }))
+    const dialog = screen.getByRole('dialog', { name: 'Unpublish the board?' })
+    expect(dialog).toHaveTextContent('Players and the TV board stop seeing the courts')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(api.setPublished).toHaveBeenCalledTimes(1)
+
+    await user.click(screen.getByRole('button', { name: 'Unpublish' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unpublish' }))
     await waitFor(() => expect(api.setPublished).toHaveBeenLastCalledWith('2026-11-25', false))
+    expect(await screen.findByText('Draft - not visible to players')).toBeInTheDocument()
+  })
+
+  it('shows Publishing… and keeps the draft badge until the server answers', async () => {
+    const { api, user, setServer } = setup()
+    setServer({ ...draft(), state: 'published', publishedAt: '2026-11-25T23:30:00Z' }) // what the reload after the answer reads
+    let answer: (v: { ok: true; data: 'published' }) => void = () => {}
+    api.setPublished.mockImplementationOnce(() => new Promise((r) => { answer = r }) as never)
+    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    expect(screen.getByRole('button', { name: 'Publishing…' })).toBeDisabled()
+    expect(screen.getByText('Draft - not visible to players')).toBeInTheDocument()
+    await act(async () => answer({ ok: true, data: 'published' }))
+    expect(await screen.findByText('Published')).toBeInTheDocument()
+  })
+
+  it('lists the warnings before publishing a board with a short court', async () => {
+    const b = draft()
+    b.entries = b.entries.filter((e) => e.id !== 'p4')
+    b.rsvpChanges = [{ kind: 'not_on_board', id: null, name: 'Gus (guest)' }]
+    const { api, user } = setup(b)
+    await user.click(await screen.findByRole('button', { name: 'Publish' }))
+    const dialog = screen.getByRole('dialog', { name: 'Publish with warnings?' })
+    expect(dialog).toHaveTextContent('Court 10 has 3 players, not 4.')
+    expect(dialog).toHaveTextContent('Confirmed, not on the board: Gus (guest).')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(api.setPublished).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Publish' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish anyway' }))
+    await waitFor(() => expect(api.setPublished).toHaveBeenCalledWith('2026-11-25', true))
   })
 
   it('blocks publishing while a player is on the board twice', async () => {
@@ -203,9 +244,10 @@ describe('CourtBoardEditor', () => {
     expect(await screen.findByText('Published', {}, { timeout: 2000 })).toBeInTheDocument()
   })
 
-  it('says when the run has no board yet', async () => {
+  it('says when the run has no board yet, and offers Generate now there', async () => {
     setup(null)
     expect(await screen.findByText('No board for Wed, Nov 25 yet.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Event setup' })).toHaveAttribute('href', '/admin/setup')
+    expect(await screen.findByRole('button', { name: 'Generate now' })).toBeInTheDocument()
   })
 })

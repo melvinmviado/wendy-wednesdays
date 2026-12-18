@@ -1,36 +1,51 @@
-import { useSearchParams } from 'react-router'
-import { Loader2 } from 'lucide-react'
-import { CourtBoardEditor } from '../../components/courts/CourtBoardEditor'
-import { useEventSettings } from '../../hooks/useEventSettings'
-import { formatSessionDate, getSessionDate, getSessionTimeZone } from '../../utils/rsvpSchedule'
+import { Link, useSearchParams } from 'react-router'
+import { Handshake } from 'lucide-react'
+import { CourtBoardEditor } from '@/components/courts/CourtBoardEditor'
+import { RunDatePicker } from '@/components/courts/RunDatePicker'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { LoadingState } from '@/components/ui/LoadingState'
+import { useEventSettings } from '@/hooks/useEventSettings'
+import { usePairNights } from '@/hooks/usePairNights'
+import { parseRunDate, tonightsRun } from '@/utils/runDates'
+import { formatSessionDate, getScheduleTimestamps, getSessionDate, getSessionTimeZone } from '@/utils/rsvpSchedule'
+import { ADMIN_ROUTES } from './adminRoutes'
 import { useAdminContext } from './adminContext'
 
-/** "?date=2026-11-25" opens another run; anything that is not a Wednesday is ignored. */
-function askedDate(value: string | null): string | null {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
-  const d = new Date(`${value}T12:00:00Z`)
-  return !Number.isNaN(d.getTime()) && d.getUTCDay() === 3 ? value : null
-}
-
-/** Court assignments: edit, publish and review the starting courts of the coming run. */
+/** Court assignments: edit, publish and review the starting courts of a run (the coming one unless ?date= says otherwise). */
 export function AdminCourtsPage() {
   const { toasts } = useAdminContext()
   const { settings, loading } = useEventSettings()
+  // The server-corrected clock (falls back to this device's when there are no pair nights to read it from).
+  const { nights, now } = usePairNights()
   const [params] = useSearchParams()
 
-  if (loading) {
-    return (
-      <p role="status" className="flex items-center gap-2 text-ink-soft">
-        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading…
-      </p>
-    )
-  }
   // Wait for the event settings: they decide which run is "the coming run".
-  const sessionDate = askedDate(params.get('date')) ?? getSessionDate(new Date(), settings)
+  if (loading) return <LoadingState label="Loading…" />
+  const comingRun = getSessionDate(now, settings)
+  const raw = params.get('date')
+  const asked = parseRunDate(raw)
+  const sessionDate = asked ?? comingRun
+  const pairNight = nights.some((n) => n.sessionDate === sessionDate && n.format === 'fixed_pairs')
+
   return (
     <section aria-labelledby="courts-run" className="flex flex-col gap-3">
       <h2 id="courts-run" className="text-lg font-bold text-ink">Run on {formatSessionDate(sessionDate)}</h2>
-      <CourtBoardEditor key={sessionDate} sessionDate={sessionDate} timeZone={getSessionTimeZone(sessionDate, settings)} toast={toasts.push} />
+      <RunDatePicker sessionDate={sessionDate} comingRun={comingRun} tonight={tonightsRun(now, comingRun)} ignored={raw !== null && !asked ? raw : null} />
+      {pairNight ? (
+        <EmptyState icon={Handshake} title="Fixed Pairing Night: no starting courts">
+          Teams of two play this night, so no court board is generated for it. Manage the teams on the{' '}
+          <Link to={ADMIN_ROUTES.event} className="font-semibold text-ink underline underline-offset-2">Event page</Link>.
+        </EmptyState>
+      ) : (
+        <CourtBoardEditor
+          key={sessionDate}
+          sessionDate={sessionDate}
+          timeZone={getSessionTimeZone(sessionDate, settings)}
+          lockAt={getScheduleTimestamps(sessionDate, settings).cutoffAt}
+          now={now}
+          toast={toasts.push}
+        />
+      )}
     </section>
   )
 }

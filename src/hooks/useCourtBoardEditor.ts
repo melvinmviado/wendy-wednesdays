@@ -28,7 +28,7 @@ export function useCourtBoardEditor(sessionDate: string, { toast, api = courtBoa
   const [error, setError] = useState<CourtSettingsError | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [pickerSeat, setPickerSeat] = useState<Seat | null>(null)
-  const [publishing, setPublishing] = useState(false)
+  const [publishing, setPublishing] = useState<'publish' | 'unpublish' | null>(null)
   const [regenerating, setRegenerating] = useState(false)
 
   const boardRef = useRef(board)
@@ -174,22 +174,26 @@ export function useCourtBoardEditor(sessionDate: string, { toast, api = courtBoa
     }
   }
 
+  /**
+   * Not optimistic: players and the venue TV see the result, so the badge only changes once the
+   * server agrees. Meanwhile `publishing` says which way it is going ("Publishing…").
+   */
   const setPublished = (publish: boolean) => {
-    const before = boardRef.current
-    if (!before) return Promise.resolve()
+    if (!boardRef.current) return Promise.resolve()
     if (publish && issues.duplicates.length > 0) {
       toastRef.current('error', 'A player is on the board twice. Fix that before publishing.')
       return Promise.resolve()
     }
-    setBoard({ ...before, state: publish ? 'published' : 'draft' })
-    setPublishing(true)
+    setPublishing(publish ? 'publish' : 'unpublish')
     return enqueue(async () => {
       const result = await api.setPublished(sessionDate, publish)
-      setPublishing(false)
+      setPublishing(null)
       if (!result.ok) {
         toastRef.current('error', result.error.message)
         return false
       }
+      const at = new Date().toISOString()
+      setBoard((b) => (b ? { ...b, state: result.data, publishedAt: result.data === 'published' ? at : b.publishedAt } : b))
       toastRef.current('success', publish ? 'Published: players can see the courts now.' : 'Unpublished: only admins can see the board.')
       return true
     })

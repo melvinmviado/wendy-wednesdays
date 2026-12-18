@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { createDemoPairApi, demoPairNight } from '@/data/pairNightsDemo'
 import { usePairNightsAdmin } from '@/hooks/usePairNightsAdmin'
 import type { PlayerScore } from '@/types/leaderboard'
@@ -141,7 +142,7 @@ describe('AdminPairTeams', () => {
 
 describe('CourtAssignmentsSettings on a Fixed Pairing Night', () => {
   it('hides Generate now for a pair night, and shows it otherwise', async () => {
-    const { rerender } = render(<CourtAssignmentsSettings eventSettings={null} toast={vi.fn()} pairNightDates={[D]} />)
+    const { rerender } = render(<CourtAssignmentsSettings eventSettings={null} toast={vi.fn()} pairNightDates={[D]} />, { wrapper: MemoryRouter })
     await flush()
     expect(screen.getByText(/is a Fixed Pairing Night: teams register on their own/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Generate now' })).not.toBeInTheDocument()
