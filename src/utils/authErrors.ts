@@ -2,7 +2,7 @@ import { AppAuthError, type AuthErrorCode } from '../types/auth'
 import { MIN_PASSWORD_LENGTH } from './authValidation'
 
 const MESSAGES: Record<AuthErrorCode, string> = {
-  'invalid-credentials': 'Incorrect email or password.',
+  'invalid-credentials': 'Incorrect email or password. Forgot it, or never set one? Use "Email me a link instead" below.',
   'user-exists': 'An account with this email already exists. Try signing in instead.',
   'weak-password': `That password is too weak. Use at least ${MIN_PASSWORD_LENGTH} characters.`,
   'invalid-email': 'Please enter a valid email address.',

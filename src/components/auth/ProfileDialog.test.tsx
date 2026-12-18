@@ -38,8 +38,9 @@ describe('ProfileDialog (demo mode)', () => {
   it('shows email and role read-only, and starts from the current name', () => {
     setup()
     expect(screen.getByText('ada.lovelace@example.com')).toBeInTheDocument()
-    expect(screen.getByText('Member')).toBeInTheDocument()
+    expect(screen.getByText('Player')).toBeInTheDocument()
     expect(screen.getByLabelText('Display name')).toHaveValue('ada.lovelace')
+    expect(screen.getByText(/up to 5 MB/)).toBeInTheDocument() // the limit is explained before picking
   })
 
   it('shows Admin for admins', () => {
@@ -95,6 +96,8 @@ describe('ProfileDialog (demo mode)', () => {
     expect(screen.getByRole('button', { name: 'Change photo' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(screen.getByText(/Remove your photo\?/)).toBeInTheDocument() // asks first
+    await user.click(screen.getByRole('button', { name: 'Remove photo' }))
     expect(await screen.findByText('Photo removed.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add photo' })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('wendy_demo_auth')!).avatarUrl).toBeNull()

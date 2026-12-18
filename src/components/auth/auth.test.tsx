@@ -92,8 +92,48 @@ describe('AuthModal', () => {
     const status = await screen.findByRole('status')
     expect(within(status).getByText('Check your email')).toBeInTheDocument()
     expect(within(status).getByText('me@example.com')).toBeInTheDocument()
-    await user.click(within(status).getByRole('button', { name: 'Use a different email' }))
-    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Check your email' })).toHaveFocus())
+    await user.click(screen.getByRole('button', { name: 'Use a different email' }))
+    expect(screen.getByLabelText('Email')).toHaveValue('me@example.com') // prefilled, to fix a typo
+  })
+
+  it('keeps one email across the link form, the tabs and back', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.type(screen.getByLabelText('Email'), 'me@example.com')
+    await user.click(screen.getByRole('button', { name: 'Email me a link instead' }))
+    expect(screen.getByLabelText('Email')).toHaveValue('me@example.com')
+    await user.click(screen.getByRole('tab', { name: 'Create account' }))
+    expect(screen.getByLabelText('Email')).toHaveValue('me@example.com')
+    await user.click(screen.getByRole('tab', { name: 'Sign in' }))
+    expect(screen.getByLabelText('Email')).toHaveValue('me@example.com')
+  })
+
+  it('uses real tabs: arrow keys move between Sign in and Create account', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(screen.getByRole('tab', { name: 'Sign in' }))
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('tab', { name: 'Create account' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tabpanel')).toBeInTheDocument()
+  })
+
+  it('clears a field error as soon as the field is being fixed', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByText('Enter your email address.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email'), 'm')
+    expect(screen.queryByText('Enter your email address.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid')
+    expect(screen.getByText('Enter your password.')).toBeInTheDocument() // the other field keeps its own
+  })
+
+  it('shows the password rule up front on sign-up', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(screen.getByRole('tab', { name: 'Create account' }))
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('At least 8 characters.')
   })
 
   it('Continue with Google signs in (demo) and closes', async () => {
