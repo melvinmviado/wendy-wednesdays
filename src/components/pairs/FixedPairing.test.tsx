@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { DemoAuthProvider } from '@/context/DemoAuthProvider'
@@ -165,15 +166,15 @@ describe('FixedPairingView', () => {
 
 describe('tabs and banner over time', () => {
   // What App.tsx wires together: the nights decide the tabs and the banner.
-  function Home() {
+  function HomeTabsOnly() {
     const [api] = useState(() => createDemoPairApi({ players: () => players, persist: false }))
     const pairs = usePairNights(api)
-    const { tabs, view, setView } = useHomeTabs(pairs.visibleNights.length > 0)
+    const { tabs, view, select } = useHomeTabs(pairs)
     return (
       <>
         <div role="tablist">
-          {tabs.map(([v, , label]) => (
-            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}>
+          {tabs.map(({ value: v, label }) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => select(v)}>
               {label}
             </button>
           ))}
@@ -182,6 +183,11 @@ describe('tabs and banner over time', () => {
       </>
     )
   }
+  const Home = () => (
+    <MemoryRouter>
+      <HomeTabsOnly />
+    </MemoryRouter>
+  )
 
   it('shows the Fixed Pairing tab and the banner during the break, and drops them after Dec 30 10 PM Toronto', async () => {
     vi.setSystemTime(new Date('2026-12-31T02:58:00Z')) // Wed Dec 30, 9:58 PM Toronto
