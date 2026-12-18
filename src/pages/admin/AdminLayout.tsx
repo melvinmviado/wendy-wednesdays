@@ -63,7 +63,7 @@ export function AdminLayout() {
         </div>
         <Outlet context={{ toasts, claimQueue } satisfies AdminContext} />
       </main>
-      <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} />
+      <Toasts toasts={toasts.toasts} onDismiss={toasts.dismiss} placement="bottom" />
     </div>
   )
 }
