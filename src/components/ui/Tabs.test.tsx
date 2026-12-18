@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { Tabs } from './Tabs'
+import { Tabs, useTabs } from './Tabs'
 
 type V = 'one' | 'two' | 'three'
 const items = [
@@ -84,5 +84,10 @@ describe('Tabs', () => {
     await user.click(screen.getByRole('tab', { name: 'Three' }))
     expect(screen.getByRole('tab', { name: 'Three' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Panel three')
+  })
+
+  it('useTabs copes with no tabs yet (e.g. results still loading) instead of throwing', () => {
+    const { result } = renderHook(() => useTabs({ values: [], value: '', onChange: () => undefined, idBase: 'empty' }))
+    expect(result.current.panelProps.id).toBe('empty-panel-')
   })
 })

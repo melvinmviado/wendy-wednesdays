@@ -22,7 +22,8 @@ export function useTabs<T extends string>({ values, value, onChange, idBase }: U
   const tabId = (v: T) => `${base}-tab-${safe(v)}`
   const panelId = (v: T) => `${base}-panel-${safe(v)}`
   // If the selected value isn't listed (a tab just vanished), keep the first tab reachable.
-  const current = values.includes(value) ? value : values[0]
+  // With no tabs at all (e.g. results still loading) fall back to the value itself, never undefined.
+  const current = values.includes(value) ? value : (values[0] ?? value)
 
   const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     const n = values.length
