@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { MoreVertical, Pencil, Shield, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { MoreVertical, Pencil, Tag, Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { iconButtonClass } from '@/components/ui/IconButton'
 
 interface PlayerActionsMenuProps {
   playerName: string
@@ -9,15 +10,18 @@ interface PlayerActionsMenuProps {
   /** Set for an archived player: the menu then offers Restore in place of Archive. */
   onRestore?: () => void
   onDelete: () => void
+  /** While an action on this player is running. */
+  disabled?: boolean
 }
 
+// 44 px rows; the focus ring sits inside the row so the menu's rounded clip can't hide it.
 const ITEM =
-  'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-none cursor-pointer'
-const MENU_WIDTH = 176
-const MENU_HEIGHT = 180
+  'flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left text-sm text-ink hover:bg-raised focus-visible:bg-raised focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink'
+const MENU_WIDTH = 184
+const MENU_HEIGHT = 196
 
-/** Admin-only row menu. Positioned `fixed` so the table's overflow clipping can't cut it off. */
-export const PlayerActionsMenu: React.FC<PlayerActionsMenuProps> = ({ playerName, onRename, onSetRole, onArchive, onRestore, onDelete }) => {
+/** Admin-only row menu. Positioned `fixed` so the list's overflow clipping can't cut it off. */
+export const PlayerActionsMenu: React.FC<PlayerActionsMenuProps> = ({ playerName, onRename, onSetRole, onArchive, onRestore, onDelete, disabled = false }) => {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -61,17 +65,24 @@ export const PlayerActionsMenu: React.FC<PlayerActionsMenuProps> = ({ playerName
     }
   }, [pos, close])
 
-  const moveFocus = (e: React.KeyboardEvent) => {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  // Arrows wrap, Home/End jump, Tab leaves the menu (focus returns to the trigger first, so Tab moves on from the row).
+  const onMenuKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'Tab') {
+      close(true)
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
     const items = [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
     const i = items.indexOf(document.activeElement as HTMLElement)
-    const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length
+    const next =
+      e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length
     items[next]?.focus()
   }
 
+  // Focus goes back to the trigger before the action, so a dialog it opens returns focus there.
   const choose = (action: () => void) => () => {
-    close(false)
+    close(true)
     action()
   }
 
@@ -80,46 +91,47 @@ export const PlayerActionsMenu: React.FC<PlayerActionsMenuProps> = ({ playerName
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`Actions for ${playerName}`}
+        aria-label={`More actions for ${playerName}`}
         aria-haspopup="menu"
         aria-expanded={pos !== null}
+        disabled={disabled}
         onClick={(e) => {
           e.stopPropagation() // don't open the stats modal
           if (pos) close(false)
           else open()
         }}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-soft hover:bg-raised hover:text-ink cursor-pointer"
+        className={iconButtonClass('quiet')}
       >
-        <MoreVertical className="w-5 h-5" aria-hidden="true" />
+        <MoreVertical className="h-5 w-5" aria-hidden="true" />
       </button>
       {pos && (
         <div
           ref={menuRef}
           role="menu"
           aria-label={`Actions for ${playerName}`}
-          onKeyDown={moveFocus}
+          onKeyDown={onMenuKey}
           onClick={(e) => e.stopPropagation()}
           style={{ top: pos.top, left: pos.left, width: MENU_WIDTH }}
           className="fixed z-40 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-xl"
         >
           <button role="menuitem" type="button" className={ITEM} onClick={choose(onRename)}>
-            <Pencil className="w-4 h-4" aria-hidden="true" /> Rename
+            <Pencil className="h-4 w-4" aria-hidden="true" /> Rename
           </button>
           <button role="menuitem" type="button" className={ITEM} onClick={choose(onSetRole)}>
-            <Shield className="w-4 h-4" aria-hidden="true" /> Set role
+            <Tag className="h-4 w-4" aria-hidden="true" /> Set badge
           </button>
           {onRestore ? (
             <button role="menuitem" type="button" className={ITEM} onClick={choose(onRestore)}>
-              <ArchiveRestore className="w-4 h-4" aria-hidden="true" /> Restore
+              <ArchiveRestore className="h-4 w-4" aria-hidden="true" /> Restore
             </button>
           ) : (
             <button role="menuitem" type="button" className={ITEM} onClick={choose(onArchive)}>
-              <Archive className="w-4 h-4" aria-hidden="true" /> Archive
+              <Archive className="h-4 w-4" aria-hidden="true" /> Archive
             </button>
           )}
           <div role="separator" className="my-1 border-t border-line" />
           <button role="menuitem" type="button" className={`${ITEM} text-brand-hover`} onClick={choose(onDelete)}>
-            <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
           </button>
         </div>
       )}
