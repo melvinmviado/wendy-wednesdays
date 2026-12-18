@@ -14,7 +14,7 @@ export function useAdminPairTeams(sessionDate: string | null, api: PairApi = pai
   const [roster, setRoster] = useState<PairRoster | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<PairError | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [pendingKind, setPendingKind] = useState<'add' | 'remove' | null>(null)
   const apiRef = useRef(api)
   apiRef.current = api
   const rosterRef = useRef(roster)
@@ -56,12 +56,12 @@ export function useAdminPairTeams(sessionDate: string | null, api: PairApi = pai
   }, [sessionDate, refresh, pollMs])
 
   const run = useCallback(
-    async <T,>(send: () => Promise<T>, guess?: (r: PairRoster) => PairRoster): Promise<PairResult<T>> => {
+    async <T,>(kind: 'add' | 'remove', send: () => Promise<T>, guess?: (r: PairRoster) => PairRoster): Promise<PairResult<T>> => {
       if (pending.current) return { ok: false, error: new PairError('BUSY') }
       const before = rosterRef.current
       pending.current = true
       epoch.current += 1
-      setBusy(true)
+      setPendingKind(kind)
       if (before && guess) setRoster(guess(before))
       try {
         const data = await send()
@@ -73,7 +73,7 @@ export function useAdminPairTeams(sessionDate: string | null, api: PairApi = pai
       } finally {
         pending.current = false
         epoch.current += 1
-        setBusy(false)
+        setPendingKind(null)
         void refresh()
       }
     },
@@ -83,7 +83,7 @@ export function useAdminPairTeams(sessionDate: string | null, api: PairApi = pai
   const add = useCallback(
     (player1Id: string, player2Id: string): Promise<PairResult<PairTeamResult>> =>
       sessionDate
-        ? run(() => apiRef.current.adminRegister({ sessionDate, player1Id, player2Id }))
+        ? run('add', () => apiRef.current.adminRegister({ sessionDate, player1Id, player2Id }))
         : Promise.resolve({ ok: false, error: new PairError('NOT_PAIR_NIGHT') }),
     [run, sessionDate],
   )
@@ -91,11 +91,13 @@ export function useAdminPairTeams(sessionDate: string | null, api: PairApi = pai
   const remove = useCallback(
     (teamId: string): Promise<PairResult<PairAdminWithdrawResult>> =>
       run(
+        'remove',
         () => apiRef.current.adminWithdraw({ teamId }),
         (r) => ({ ...r, teams: r.teams.filter((t) => t.teamId !== teamId), teamCount: Math.max(0, r.teamCount - 1) }),
       ),
     [run],
   )
 
-  return { roster, loading, error, busy, refresh, add, remove }
+  // Separate flags, so removing a team never shows the Add button as busy (and the other way round).
+  return { roster, loading, error, busy: pendingKind !== null, adding: pendingKind === 'add', removing: pendingKind === 'remove', refresh, add, remove }
 }

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
 import { Avatar } from '@/components/Avatar'
 import { PairNightToggle } from '@/components/pairs/PairNightToggle'
 import { AdminRemoveButton } from '@/components/rsvp/AdminRemoveButton'
+import { Alert } from '@/components/ui/Alert'
+import { LoadingState } from '@/components/ui/LoadingState'
 import { useAdminPairTeams } from '@/hooks/useAdminPairTeams'
 import type { PlayerScore } from '@/types/leaderboard'
 import type { PairApi, PairNight } from '@/types/pairs'
@@ -56,20 +57,13 @@ export function AdminPairTeams({ nights, now, players, toast, api }: AdminPairTe
         {nights.length > 1 && <PairNightToggle nights={nights} selected={night.sessionDate} onSelect={setPicked} />}
       </header>
       {t.roster && (
-        <AdminAddPairTeamForm key={night.sessionDate} players={players} teams={teams} full={count >= capacity} busy={t.busy} onAdd={add} />
+        <AdminAddPairTeamForm key={night.sessionDate} players={players} teams={teams} full={count >= capacity} busy={t.busy} adding={t.adding} onAdd={add} />
       )}
-      <div className="p-4">
+      <div className="flex flex-col gap-2 p-4">
         {!t.roster && t.loading ? (
-          <p role="status" className="flex items-center justify-center gap-2 py-6 text-sm text-muted">
-            <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" /> Loading teams…
-          </p>
+          <LoadingState label="Loading teams…" />
         ) : !t.roster ? (
-          <div role="alert" className="flex flex-col items-center gap-2 py-6 text-sm text-muted">
-            <p>Couldn't load the teams. {t.error?.message}</p>
-            <button type="button" onClick={() => void t.refresh()} className="min-h-11 cursor-pointer rounded-lg border border-line px-4 font-semibold text-ink hover:bg-raised">
-              Try again
-            </button>
-          </div>
+          <Alert tone="error" title="Couldn't load the teams." onRetry={() => void t.refresh()}>{t.error?.message}</Alert>
         ) : teams.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted">No teams yet.</p>
         ) : (
@@ -85,13 +79,22 @@ export function AdminPairTeams({ nights, now, players, toast, api }: AdminPairTe
                     ))}
                   </span>
                   <span className="min-w-0 flex-1 font-semibold text-ink wrap-break-word">{name}</span>
-                  <AdminRemoveButton rowId={team.teamId} name={name} disabled={t.busy} onConfirm={() => void remove(team.teamId, name)} />
+                  <AdminRemoveButton
+                    rowId={team.teamId}
+                    name={name}
+                    disabled={t.busy}
+                    onConfirm={() => void remove(team.teamId, name)}
+                    label={`Remove team ${name}`}
+                    question={`Remove team ${name}? Re-adding them puts them at the end of the list.`}
+                  />
                 </li>
               )
             })}
           </ol>
         )}
-        {t.roster && t.error && <p className="mt-2 text-sm text-muted">Couldn't refresh the teams ({t.error.message}). They may be out of date.</p>}
+        {t.roster && t.error && (
+          <Alert tone="warning" title="Couldn't refresh the teams. They may be out of date." onRetry={() => void t.refresh()}>{t.error.message}</Alert>
+        )}
       </div>
     </section>
   )
